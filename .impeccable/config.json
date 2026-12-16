@@ -12,6 +12,15 @@
         ],
         "createdAt": "2026-12-15T20:15:29.026Z",
         "reason": "Codex : les six occurrences restantes correspondent au relief pixel art des boutons .btn.gold, .chip.danger et .chip.life, avec éclairage en haut et ombre en bas. Vérifié sur le HTML et la feuille de style liée."
+      },
+      {
+        "rule": "organic-clip-path",
+        "value": "*",
+        "files": [
+          "public/index.html"
+        ],
+        "createdAt": "2026-12-16T15:59:32.193Z",
+        "reason": "Codex : le seul polygone détecté dans les styles liés à public/index.html est le sablier du chrono (#day::before, public/v3.css). Ses 18 sommets symétriques dessinent deux traverses et un col géométrique de 10 × 14 px."
       }
     ]
   }
