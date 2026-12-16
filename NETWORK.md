@@ -48,6 +48,10 @@ Le dossier public et les quelques bibliothèques et polices autorisées constitu
 
 ## Hébergement privé sur Railway
 
+Sur Mac, ouvre [Boisbrume - Railway.command](Boisbrume%20-%20Railway.command) avec Node.js 22 ou supérieur, Git et la CLI Railway installés. Au premier lancement, connecte-toi et choisis ton espace gratuit ou d’essai. Le lanceur crée un projet dédié, déploie la dernière version enregistrée dans Git et ouvre le lien privé de l’hôte. Les lancements suivants rouvrent le jeu sans le redéployer. Pour publier une nouvelle version entre deux parties, lance `node scripts/railway.js --deploy` depuis le dépôt. Les identifiants du projet sont conservés dans `~/Library/Application Support/Boisbrume/Railway/`. La clé hôte reste dans les variables du service.
+
+### Configuration manuelle
+
 Déploie la racine du dépôt avec le `Dockerfile` existant et une seule instance du service. Le fichier `railway.json` définit le contrôle de santé sur `/health`. Le serveur utilise le port fourni par Railway.
 
 1. Crée un service vide et génère un domaine HTTPS dans les réglages réseau de Railway.
