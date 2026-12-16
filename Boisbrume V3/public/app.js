@@ -1,7 +1,7 @@
 import {roleCard} from './cards.js';
 import {createPowers} from './powers.js';
 import {normalizeAppearance} from './appearance.js';
-import {parseConfig} from './composition.js';
+import {parseConfig,resizeSeats,startError} from './composition.js';
 import {openLibrary,resultOf,remember,summaryText,openHistory} from './library.js';
 import { icon, face, roles } from './art.js';
 import { preset } from './catalog.js';
@@ -9,6 +9,8 @@ import * as sound from './audio.js';
 import { voiceControls } from './voice-panel.js';
 import { evening } from './daylight.js';
 import { createWorld } from './world.js';
+import { gazeSender, publicView } from './regard.js';
+import { villageDread } from './mood.js';
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
@@ -36,7 +38,8 @@ let session;
 try { session = JSON.parse(sessionStorage.getItem('session') || 'null'); } catch { session = null; }
 let draftConfig = null, configDirty = false, pendingStart = false, selectedPreset = 'classic';
 let selectedChoice = null, hovered = null, asleep = false, selectedChannel = null;
-let channelSignature = '', lastYaw = 0, lastLook = 0;
+let channelSignature = '', viewConnected = false;
+const outgoingGaze = gazeSender();
 const cast = Array.from({ length: 6 }, (_, seat) => ({ seat, id: 'seat' + seat, name: '', alive: true }));
 const modal = $('modal'), canvas = $('world');
 const touchControls = matchMedia('(pointer: coarse)');
@@ -83,6 +86,7 @@ const voice = voiceControls({send,notify,dialog,world,sendBinary:bytes=>{
 window.addEventListener('online',()=>{if(!sock||sock.readyState===WebSocket.CLOSED)connect();});
 function connect() {
   clearTimeout(reconnectTimer);
+  viewConnected=false;
   sock = new WebSocket((location.protocol === 'https:' ? 'wss' : 'ws') + '://' + location.host + '/ws');
   sock.binaryType='arraybuffer';
   sock.onopen = () => {
@@ -105,7 +109,17 @@ function connect() {
       attempts=0;
       show('reconnect',false);
       render(message);
+      viewConnected=true;
       voice.update(message);
+    } else if (message.type === 'look') {
+      const game=state?.game;
+      if (!publicView(game) || message.phaseStartedAt!==game.phaseStartedAt) return;
+      const person=game.players.find(p=>p.id===message.id);
+      if (!person?.alive || !Number.isFinite(message.yaw) || !Number.isFinite(message.pitch)) return;
+      person.gaze=message.yaw;
+      person.pitch=message.pitch;
+      person.looking=true;
+      world.look?.(person);
     } else if (message.type === 'voice') voice.receive(message);
     else if (message.type === 'left') home();
     else if (message.type === 'error') {
@@ -115,6 +129,8 @@ function connect() {
     }
   };
   sock.onclose = event => {
+    viewConnected=false;
+    held.clear();
     unlockView();
     voice.update(null);
     if (event.code === 4001) {home();notify('Ta partie est ouverte dans un autre onglet.');}
@@ -151,10 +167,14 @@ function profile() {
   cast[3].appearance=appearance;
 }
 async function customize(){
+  const currentRoom=screen==='lobby'?state.code:null;
+  const initial=currentRoom?state.players.find(p=>p.id===state.me)?.appearance:appearance;
   const {openAtelier}=await import('./atelier.js');
-  await openAtelier({initial:appearance,onSave:look=>{
+  if (currentRoom && (screen!=='lobby'||currentRoom!==state.code)) return;
+  await openAtelier({initial,onSave:look=>{
     appearance=normalizeAppearance(look);
     try{localStorage.setItem('bb-look',JSON.stringify(appearance));}catch{notify('Personnage gardé pour cette session.');}
+    if (currentRoom && screen==='lobby' && state.code===currentRoom) send({type:'appearance',appearance});
     profile();drawWorld();
   }});
 }
@@ -290,9 +310,10 @@ function drawWorld() {
   const lobbyPlayers = state?.players ?? cast;
   world.update({ players: game?.players ?? lobbyPlayers, playerCount: size, me: screen==='end'?null:game?.me?.id ?? null,
     ...climate(),publicTalk:['day','lobby'].includes(state?.voiceChannel),
+    dread:villageDread(game),lobby:screen==='lobby',
     spectator:!!(screen==='game'&&game.me.alive===false&&state.config.freeSpectate&&!game.canAct&&!game.night),
     ended:screen==='end',
-    title:screen==='home', fixedSky, eveningSky:screen==='home'?landscapes[landscape].night:eveningSky,
+    title:screen==='home', fixedSky, eveningSky:screen==='home'?landscapes[landscape].night:screen==='lobby'||eveningSky,
     skyElapsed:game && (['dawn','role'].includes(game.phase) || (game.phase==='voteResult' && eveningSky))
       ? state.now-game.phaseStartedAt : undefined,
     night: screen==='home'?landscapes[landscape].night:!!game?.night, selected: game?.selected ?? null, hovered,
@@ -318,7 +339,14 @@ function lobby() {
   const total = countRoles(config?.counts);
   const humans = state.players.filter(p => p.online).length;
   $('code').textContent = state.code;
-  $('villageCount').textContent=state.code+' · '+humans+' / '+total;
+  const ready=state.players.filter(p=>p.online&&p.ready).length;
+  const isReady=!!state.players.find(p=>p.id===state.me)?.ready;
+  const status=humans+' / '+total+' au village · '+ready+' prêt'+(ready>1?'s':'');
+  $('readySummary').textContent=status;
+  $('villageCode').textContent=state.code;
+  $('ready').setAttribute('aria-pressed',String(isReady));
+  $('ready').textContent=isReady?'✓ Prêt':'Je suis prêt';
+  show('ignite',host);
   show('library',host);
   show('share',typeof navigator.share==='function');
   $('weather').value=config.weather;
@@ -350,11 +378,15 @@ function lobby() {
   $('totalRoles').textContent = `${total} place${total > 1 ? 's' : ''}`;
   $('size').textContent = total;
   $('roleSummary').textContent = `${total} rôle${total > 1 ? 's' : ''}`;
+  html('campSummary',roleGroups.map(([group,ids])=>{
+    const count=ids.reduce((sum,id)=>sum+(config.counts[id]??0),0);
+    return count?`<li><strong>${count}</strong> ${esc(group)}</li>`:'';
+  }).join(''));
   const seatCount = Math.max(total, state.players.length);
   html('seats', Array.from({ length: seatCount }, (_, seat) => {
     const occupant = state.players.find(p => p.seat === seat);
     return `<div data-speaker="${esc(occupant?.id)}" class="row ${occupant ? '' : 'empty'}">${face(seat,occupant?.appearance)}<span>${occupant ? esc(occupant.name) + (occupant.id === state.me ? ' · toi' : '') : 'Place libre'}</span>
-      <small>${occupant ? !occupant.online ? 'Absent' : occupant.id === state.host ? 'Hôte' : 'Présent' : config.fill ? 'Automate au lancement' : ''}</small>
+      <small>${occupant ? !occupant.online ? 'Absent' : occupant.ready ? '✓ Prêt' : occupant.id === state.host ? 'Hôte' : 'Présent' : config.fill ? 'Automate au lancement' : ''}</small>
       ${host && occupant && occupant.id !== state.me ? `<button class="kick" data-kick="${esc(occupant.id)}" title="Retirer ${esc(occupant.name)}" aria-label="Retirer ${esc(occupant.name)}">×</button>` : ''}</div>`;
   }).join(''));
   const missing = total - humans;
@@ -363,11 +395,14 @@ function lobby() {
       missing < 0 ? `Ajoute ${-missing} rôle${missing < -1 ? 's' : ''} pour les joueurs présents.` :
         missing > 0 && config.fill ? `${missing} place${missing > 1 ? 's' : ''} confiée${missing > 1 ? 's' : ''} à des automates.` :
           missing > 0 ? `Il manque ${missing} joueur${missing > 1 ? 's' : ''}. Invite des amis ou modifie la composition.` :
-            'Tous les joueurs sont prêts. La partie peut commencer.';
+            startError(config,humans)??'Toutes les places sont occupées.';
+  const blocked=startError(config,humans);
+  $('villageCount').textContent=state.countdown!=null?$('lobbyHint').textContent:status;
   $('hostHint').textContent = host ? configDirty ? 'Enregistre les réglages avant le lancement.' : 'L’hôte choisit quand la partie commence.' : 'En attente du lancement par l’hôte.';
   $('setup').classList.toggle('readonly', !host);
   show('start', host);
-  $('start').disabled = !host || total < 4 || total > 20 || humans > total || (humans < total && !config.fill);
+  $('ignite').disabled=$('start').disabled = !host || total < 4 || total > 20 || !!blocked;
+  $('ignite').title=blocked??'Lancer la partie';
   show('applyConfig', host);
   $('applyConfig').disabled = !configDirty;
   for (const input of $('roleSettings').querySelectorAll('.roleEditor input')) {
@@ -462,7 +497,9 @@ function render(message) {
   sound.ambience?.(game && game.phase !== 'ended' && game.phase !== 'role' ? (game.night ? 'night' : 'day') : null);
   if (game) for (const person of game.players){
     const member=message.players.find(m=>m.id===person.id);
-    person.gaze=member?.gaze??0;
+    person.looking=publicView(game) && !!member?.looking;
+    person.gaze=person.looking ? member.gaze : 0;
+    person.pitch=person.looking ? member.pitch : 0;
     person.appearance=member?.appearance;
   }
   screen = !message ? 'home' : !game ? 'lobby' : game.phase === 'ended' ? 'end' : 'game';
@@ -471,7 +508,7 @@ function render(message) {
   show('foot', !message);
   show('history',!message);
   show('graphics',!message);
-  if(screen!=='lobby')document.body.classList.remove('inVillage');
+  if(screen!==previous)document.body.classList.toggle('inVillage',screen==='lobby');
   show('villageBar',screen==='lobby'&&document.body.classList.contains('inVillage'));
   const departed=screen==='game'&&!game.me.alive;
   document.body.classList.toggle('departed',departed);
@@ -484,6 +521,7 @@ function render(message) {
   show('journal', screen === 'game' || screen === 'lobby');
   document.body.classList.toggle('dealing', game?.phase === 'role' && !prefersReduced);
   if (screen !== previous) {
+    document.querySelector('dialog.atelier-dialog[open]')?.close();
     unlockView();
     if (modal.open) modal.close();
     world.reset();
@@ -491,10 +529,14 @@ function render(message) {
     hovered = null;
     selectedChoice = null;
     $('message').value = '';
-    if (screen === 'lobby') { draftConfig = clone(message.config); configDirty = false; selectedPreset = ['classic','powers','chaos'].find(mode => sameConfig(draftConfig, { ...draftConfig, counts: preset(countRoles(draftConfig.counts), mode) })) ?? null; }
+    if (screen === 'lobby') configDirty = false;
   }
   if (screen === 'lobby') {
     if (message.host!==message.me){configDirty=false;pendingStart=false;}
+    if(previous!=='lobby'||previousMessage?.host!==message.host){
+      selectedPreset=['classic','powers','chaos'].find(mode => sameConfig(message.config,
+        {...message.config,counts:preset(countRoles(message.config.counts),mode)}))??null;
+    }
     if (!configDirty || !draftConfig) draftConfig = clone(message.config);
     else if (sameConfig(draftConfig, message.config)) {
       configDirty = false;
@@ -503,13 +545,16 @@ function render(message) {
     }
   }
   const changed = !!game && (oldGame?.phase !== game.phase || oldGame?.phaseStartedAt !== game.phaseStartedAt);
-  if (changed) {
+  if (changed || (game && !viewConnected)) {
     drag = null;
     keyboardAim = false;
-    if (game.phase === 'role' && modal.open) modal.close();
     // Keep both camera angles local. A new public vote must not automatically
     // transmit the direction of the previous private action.
-    lastYaw = world.gaze();
+    held.clear();
+    outgoingGaze.reset(world.gaze(),world.pitch?.()??0);
+  }
+  if(changed){
+    if (game.phase === 'role' && modal.open) modal.close();
     selectedChoice = null;
     hovered = null;
     const deaths = ['dawn', 'voteResult'].includes(game.phase) ? game.lastDeaths ?? [] : [];
@@ -531,7 +576,7 @@ function render(message) {
     html('labels',participants.filter(p=>p.alive!==false).map(p=>{
       const winner=game?.winners?.includes(p.id);
       const mark=winner?'★ ':!game&&p.id===state.host?icon('crown'):'';
-      const detail=p.id===state.me?' · toi':p.online===false?' · absent':'';
+      const detail=(p.id===state.me?' · toi':p.online===false?' · absent':'')+(!game&&p.ready&&p.online?' ✓':'');
       return `<span class="tag villageName ${winner?'winner':''}" data-id="${esc(p.id)}" data-speaker="${esc(p.id)}" hidden><b>${mark}${esc(p.name)}${detail}</b></span>`;
     }).join(''));
   }
@@ -633,12 +678,25 @@ function position() {
   const projections = [...$('labels').children].map(tag => ({ tag, place: world.project(tag.dataset.id) }))
     .sort((a, b) => Math.abs(a.place?.x - center) - Math.abs(b.place?.x - center));
   for (const { tag, place } of projections) {
-    const x = place?.x, y = place?.y;
+    let x = place?.x, y = place?.y;
+    const label=tag.querySelector('b');
+    const village=screen==='lobby';
+    const width = village
+      ? Math.min(210,18+(label?.querySelector('.icon')?18:0)+(label?.textContent.length??5)*(innerWidth<=760?7.5:9))
+      : Math.min(210,28+(label?.textContent.length??5)*10);
+    if(village)x=Math.min(innerWidth-width/2-4,Math.max(width/2+4,x));
     let visible = !!place?.visible && x >= 22 && x <= innerWidth - 22 && y >= 35 && y <= innerHeight - 35;
-    const width = Math.min(210, 28 + (tag.querySelector('b')?.textContent?.length ?? 5) * 10);
     const height = tag.querySelector('small') ? 50 : 29;
     const box = { left: x - width / 2, right: x + width / 2, top: y - height, bottom: y };
-    if (visible && used.some(other => box.left < other.right + 8 && box.right > other.left - 8 && box.top < other.bottom + 4 && box.bottom > other.top - 4)) visible = false;
+    if (visible) {
+      const overlaps=()=>used.some(other => box.left < other.right + 8 && box.right > other.left - 8 && box.top < other.bottom + 4 && box.bottom > other.top - 4);
+      if (village && overlaps() && y>124) {
+        y-=height+6;
+        box.top=y-height;
+        box.bottom=y;
+      }
+      if(overlaps())visible=false;
+    }
     tag.hidden = !visible;
     if (visible) {
       tag.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px) translate(-50%,-100%)`;
@@ -824,19 +882,20 @@ const held = new Set();
 window.onblur = () => { held.clear(); unlockView(); };
 window.onkeyup = event => held.delete(event.key);
 window.onkeydown = event => {
-  if (modal.open || !state || screen === 'end') return;
+  if (modal.open || !state || screen === 'end' || document.querySelector('dialog.atelier-dialog[open]')) return;
   if (event.key === 'Escape') {
     if (locked()) unlockView();
     else if ($('journal').classList.contains('open')) log(false);
     else if (screen === 'game') { keyboardAim = false; markTarget(null); aim(null); }
+    else if (screen==='lobby'&&!document.body.classList.contains('inVillage')) $('seeVillage').click();
     else quit();
     return;
   }
   if (event.target.matches('input,select,textarea')) return;
   if (event.key === 'Enter') { log(!$('journal').classList.contains('open')); return; }
   if (screen !== 'game' || asleep) return;
-  if (event.key.startsWith('Arrow')) { keyboardAim = true; held.add(event.key); event.preventDefault(); }
   if (event.repeat) return;
+  if (event.key.startsWith('Arrow')) { keyboardAim = true; held.add(event.key); event.preventDefault(); }
   if (event.key.toLowerCase() === 'r') world.reset();
   if (event.key === ' ' && (event.target === document.body || locked() || keyboardAim)) {
     event.preventDefault();
@@ -861,9 +920,9 @@ function frame(time) {
       markTarget(target);
       aim(target);
     } else if ($('cross').dataset.aimId) markTarget(null);
-    if (!state.solo && world.gaze && time - lastLook > 250 && ['vote', 'captain', 'tiebreak'].includes(state.game.phase)) {
-      const yaw = world.gaze();
-      if (Math.abs(yaw - lastYaw) > .03) { send({ type: 'look', yaw }); lastYaw = yaw; lastLook = time; }
+    if (viewConnected && !state.solo && !modal.open && sock?.readyState===WebSocket.OPEN && publicView(state.game)) {
+      const update=outgoingGaze.sample(state.game,time,world.gaze(),world.pitch?.()??0);
+      if (update) send(update);
     }
     position();
   }
@@ -899,6 +958,12 @@ modal.onclick = event => {
 };
 $('identity').onclick = identity;
 $('customize').onclick=customize;
+$('dress').onclick=customize;
+$('inviteVillage').onclick=()=>$('copy').click();
+$('ignite').onclick=()=>$('start').click();
+$('ready').onclick=()=>{
+  if(screen==='lobby')send({type:'ready',ready:$('ready').getAttribute('aria-pressed')!=='true'});
+};
 $('history').onclick=()=>openHistory({dialog,esc});
 $('library').onclick=()=>openLibrary({dialog,esc,current:draftConfig,load:config=>{
   if(state?.host!==state?.me||state?.game)throw Error('Seul l’hôte peut charger une composition.');
@@ -952,7 +1017,10 @@ document.querySelector('.sizeRow').onclick = event => {
   const step = Number(event.target.closest('button')?.dataset.size);
   if (!step || !draftConfig) return;
   const size = Math.max(4, Math.min(20, countRoles(draftConfig.counts) + step));
-  editConfig({ ...draftConfig, counts: preset(size, selectedPreset ?? 'classic') });
+  // Preserve a hand-composed deck. Presets can still be resized in one click.
+  const counts=selectedPreset ? preset(size,selectedPreset) : resizeSeats(draftConfig.counts,step);
+  if(!counts)return notify('Choisis le rôle à retirer dans le livre.');
+  editConfig({...draftConfig,counts});
 };
 $('roleSettings').onclick = event => {
   const button = event.target.closest('button[data-adjust]');

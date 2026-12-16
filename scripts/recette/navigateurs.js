@@ -31,8 +31,13 @@ async function navigate(index,code){
   else assert.equal(await page.inputValue('#roomCode'),code);
   await page.fill('#name',['Cléo','Jules','Sami','Inès'][index]);
   await page.click('#login button');
-  await page.waitForSelector('#lobby');
+  await checkVillage(page,code);
   return c;
+}
+async function checkVillage(page,code){
+  await page.waitForSelector('#villageBar');
+  assert.equal(await page.isVisible('#lobby'),false);
+  if(code)assert.equal(await page.innerText('#villageCode'),code);
 }
 async function screenshot(c,file){
   if(process.env.SHOTS)await c.page.screenshot({path:process.env.SHOTS+'/'+file+'.jpg',quality:91});
@@ -80,6 +85,8 @@ async function message(c,text){
 try{
   const host=await navigate(0);
   const p=host.page;
+  await p.click('#showLobby');
+  await p.waitForSelector('#lobby');
   for(let i=0;i<2;i++)await p.click('[data-size="-1"]');
   await p.click('[data-preset="powers"]');
   await p.click('[data-map="neige"]');
@@ -135,6 +142,7 @@ try{
   assert.equal(host.state.game.winner,'village');
   await p.click('#again');
   await waitFor(()=>clients.every(c=>!c.state.game),'retour au salon');
+  await Promise.all(clients.map(c=>checkVillage(c.page,host.state.code)));
   assert.equal(host.state.players.length,4);
   assert.ok(clients.every(c=>!c.state.chat.length));
   assert.deepEqual(errors,[]);

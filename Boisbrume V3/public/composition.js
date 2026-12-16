@@ -2,6 +2,18 @@ import {roles,preset} from './catalog.js';
 export const defaultConfig=()=>({counts:preset(6),map:'bois',autoStart:false,fast:false,fill:false,placement:'random',relay:false,maskedVoices:false,weather:'auto',freeSpectate:false});
 export const deckOf=config=>Object.entries(config.counts).flatMap(([id,n])=>Array(n).fill(id));
 
+// Keep special roles when the host adds a seat. If there is no ordinary
+// villager to remove, only the host can decide which power to give up.
+export function resizeSeats(counts, step) {
+  const size=Object.values(counts).reduce((sum,n)=>sum+n,0);
+  if (![1,-1].includes(step) || size+step<4 || size+step>20) return null;
+  const n=(counts.villager??0)+step;
+  if (n<0) return null;
+  const result={...counts,villager:n};
+  if (!n) delete result.villager;
+  return result;
+}
+
 export function parseConfig(value) {
   if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Configuration invalide.');
   const {map='bois',autoStart=false,placement='random',fill=false,fast=false,counts,relay=false,maskedVoices=false,weather='auto',freeSpectate=false}=value;

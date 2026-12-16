@@ -15,7 +15,7 @@ export function buildGarden({scene, houseAngles = []}) {
   const nearPath = (x, z) => houseAngles.some(([hx, hz]) => {
     const hr = Math.hypot(hx, hz), r = Math.hypot(x, z);
     const cross = Math.abs(hx * z - hz * x) / hr;
-    return cross < 1.05 && r > 11.9 && r < hr - 3.8;
+    return hx*x+hz*z > 0 && cross < 1.05 && r > 11.9 && r < hr - 3.8;
   });
 
   // Nine irregular stone walks meet the timber ring at the edges of the set.
@@ -45,15 +45,39 @@ export function buildGarden({scene, houseAngles = []}) {
     const x = Math.sin(angle) * radius, z = Math.cos(angle) * radius;
     if (nearHouse(x, z, 3.9) || nearPath(x, z)) continue;
     const broad = .66 + random() * .82;
-    put('foliage', x, .15, z, broad, .24, broad * .77, i % 3);
+    put('foliage', x, .065, z, broad, .41, broad * .77, i % 3);
+    // Alternate small mushroom colonies, stepped fern fronds and wildflowers.
+    // Keep a single dominant flower shade in each patch.
+    if (i % 5 === 0) {
+      for (let j = -1; j <= 1; j++) {
+        const h = j === 0 ? .34 : .18;
+        const px = x + j * .32, pz = z + j * .13;
+        put('flower', px, .26 + h / 2, pz, .11, h, .11, 1);
+        put('flower', px, .29 + h, pz, h + .08, .11, h + .08, 3);
+        put('flower', px, .38 + h, pz, h * .78, .09, h * .78, 3);
+      }
+      continue;
+    }
+    if (i % 3 === 0) {
+      for (let j = 0; j < 4; j++) {
+        const a = angle + j * Math.PI / 2;
+        for (let k = 0; k < 2; k++) {
+          const r = (.14 + k * .25) * broad;
+          put('foliage', x + Math.sin(a) * r, .33 + k * .14, z + Math.cos(a) * r,
+            .19, .17, .32 * broad, (j % 2) + k, a);
+        }
+      }
+      continue;
+    }
+    const shade = Math.floor(random() * 6);
     for (let j = 0; j < 3; j++) {
       const ox = (random() - .5) * broad, oz = (random() - .5) * broad;
       const tall = .34 + random() * .32;
       put('foliage', x + ox, .2 + tall * .5, z + oz, .06, tall, .07, (i + j) % 3);
-      put('flower', x + ox, .27 + tall, z + oz, .18, .11, .16, (i + j * 7) % 6);
+      put('flower', x + ox, .25 + tall, z + oz, .18, .11, .16, shade);
       if ((i + j) % 3 === 0) {
-        put('flower', x + ox - .12, .26 + tall, z + oz, .11, .09, .10, (i + j * 7) % 6);
-        put('flower', x + ox + .12, .26 + tall, z + oz, .11, .09, .10, (i + j * 7) % 6);
+        put('flower', x + ox - .12, .26 + tall, z + oz, .11, .09, .10, shade);
+        put('flower', x + ox + .12, .26 + tall, z + oz, .11, .09, .10, shade);
       }
     }
   }

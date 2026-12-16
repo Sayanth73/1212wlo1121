@@ -1,8 +1,24 @@
-# Boisbrume V3 · Bêta 1
+# Boisbrume V3 · Le village et les regards
 
 Jeu de déduction sociale en français pour **4 à 20 amis**. Chaque personne joue dans son navigateur sur ordinateur ou téléphone. Seul l’hôte lance le serveur. Les règles, les cartes, les sons et les personnages sont intégrés au jeu.
 
-[Découvrir la V3 et ses essais](V3.md) · [Suivre le chantier](Boisbrume%20V3%20-%20Suivi.html)
+[Voir le nouveau salon](apercus/village-v3.jpg) · [Ouvrir le livre en image](apercus/livre-v3.jpg) · [Historique de la bêta 1](V3.md)
+
+## Autour du feu
+
+Crée un salon et clique sur **Inviter** pour copier le lien. Quand un ami rejoint le village, il monte sur son socle. Chacun peut ouvrir **Mon personnage** pour choisir sa silhouette et sa tenue. Le bouton **Je suis prêt** ajoute une coche près du nom. Ce signal reste facultatif, l’hôte garde la main sur le départ.
+
+Dans le **Livre du village**, l’hôte choisit les rôles et les options. Ajouter une place à une composition personnalisée ajoute un villageois. Pour enlever une place lorsqu’il ne reste que des rôles spéciaux, retire directement le rôle de ton choix.
+
+Pendant les votes publics, tourne la vue à la souris, au doigt ou avec les flèches. Tes amis encore en vie voient ton personnage tourner la tête, acquiescer ou faire signe que non. La touche **R** recentre la vue. Les actions nocturnes restent privées. Le village s’assombrit progressivement après les éliminations annoncées.
+
+### Essais locaux de la refonte
+
+Après `npm ci`, lance `npm test` puis, avec Chromium installé pour Playwright, `npm run test:regards`, `npm run test:reunion` et `npm run test:amis`. La commande `npm run test:mesures` mesure le rendu avec 4, 10 et 20 personnages sur les trois niveaux graphiques. Ces essais locaux ne reproduisent pas une soirée entre amis sur plusieurs réseaux.
+
+Pour refaire la courte démonstration des mouvements avec des signaux simulés, installe FFmpeg et lance `npm run demo:regards`.
+
+## Première partie
 
 Ouvre **Jouer.command**, puis choisis **Mon personnage** pour créer ton apparence avant la partie. Le salon propose la météo, l’observation des défunts et la bibliothèque de compositions. Le bouton en forme d’horloge ouvre tes bilans.
 

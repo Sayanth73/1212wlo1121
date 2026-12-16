@@ -1,4 +1,4 @@
-Boisbrume V3 • Bêta 1 pour Mac
+Boisbrume V3 • Le village et les regards pour Mac
 
 Garde tous les fichiers ensemble après décompression. Node.js 22 ou plus récent doit être installé. Les bibliothèques nécessaires au jeu sont incluses.
 
@@ -8,4 +8,8 @@ Pour jouer sur le même réseau, utilise « Jouer.command ». Pour inviter des a
 
 Laisse le Mac éveillé et le Terminal ouvert pendant la partie. Ctrl+C dans le Terminal arrête le serveur et ferme ses salons. Les compositions, l’apparence et les bilans sont propres au navigateur et à l’adresse utilisée.
 
-Cette version intègre Le dernier câlin sur socle bas. Le mode 2D reprend la pose finale avec une animation simplifiée.
+Crée un salon pour découvrir le village autour du feu. Clique sur « Inviter » pour copier le lien, sur « Mon personnage » pour changer de silhouette et sur « Je suis prêt » pour afficher ta coche. L’hôte règle les rôles et les places dans le Livre du village.
+
+Pendant les votes publics, tes amis encore en vie voient la direction de ton regard. Utilise la souris, les flèches ou le glissement du doigt. La touche R recentre la vue. Le jeu coupe le partage des regards pendant les actions privées.
+
+Cette version conserve Le dernier câlin sur socle bas. Le mode 2D reprend la pose finale avec une animation simplifiée.

@@ -63,6 +63,9 @@ function mouthGeometry() {
 
 export function buildCharacter({root, seat, colors, appearance}) {
   const look=getLook(seat,appearance);
+  const build=look.build??0;
+  const shoulderWidth=[1,.84,1.10,1.17][build];
+  const waistWidth=[1,.84,1.15,.96][build];
   const chosen=normalizeAppearance(appearance);
   const [coatHex, skinHex, hairHex] = chosen
     ? [look.coat,look.skin,look.hair] : (colors ?? [look.coat,look.skin,look.hair]);
@@ -78,16 +81,30 @@ export function buildCharacter({root, seat, colors, appearance}) {
   const body = [];
   const addBody = (c, x, y, z, w, h, d) => body.push([c, x, y, z, w, h, d]);
 
-  // Feet stay on the existing plinth at y=.9. The silhouette is more tailored
-  // while keeping the dimensions used by the vote and faction indicators.
+  // Boots rest at y=.94. Arrival offsets move each leg from the same origin.
+  const fabric = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,metalness:0});
+  const legs=[];
   for (const side of [-1, 1]) {
     const x = side * .18;
-    addBody(trousers, x, 1.18, .015, .26, .43, .34);
-    addBody(boots, x, 1.04, -.085, .3, .20, .47);
-    addBody(edge, x, 1.225, -.175, .245, .055, .025);
-    addBody(0x776149, x, 1.065, -.329, .24, .055, .045);
+    const leg=new THREE.Mesh(buildGeometry([
+      [trousers, x, 1.18, .015, .26, .43, .34],
+      [boots, x, 1.04, -.085, .3, .20, .47],
+      [edge, x, 1.225, -.175, .245, .055, .025],
+      [0x776149, x, 1.065, -.329, .24, .055, .045],
+    ]),fabric);
+    leg.castShadow=leg.receiveShadow=true;
+    root.add(leg);
+    legs.push(leg);
   }
-  addBody(coat, 0, 1.64, .012, .72, .75, .43);
+  // Step the jacket out to the sleeves on broad shoulders. Match the trim
+  // and cape to the chest instead of scaling them all to the belt.
+  if(shoulderWidth!==waistWidth){
+    addBody(coat, 0, 1.455, .012, .72, .38, .43);
+    addBody(coat, 0, 1.71, .012, .72, .13, .43);
+    addBody(coat, 0, 1.895, .012, .72, .24, .43);
+  } else {
+    addBody(coat, 0, 1.64, .012, .72, .75, .43);
+  }
   addBody(edge, 0, 1.36, -.212, .75, .18, .052);
   addBody(bright, 0, 1.985, -.015, .8, .15, .46);
   // The throat overlaps the coat and the underside of the head, preventing a
@@ -137,14 +154,26 @@ export function buildCharacter({root, seat, colors, appearance}) {
   } else {
     addBody(metal, .15, 1.82, -.267, .13, .055, .025);
   }
-  const fabric = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,metalness:0});
+  // The upper body turns a little after the head, around the chest rather
+  // than around the feet. World interaction volumes stay on the seat root.
+  const shoulders=new THREE.Group();
+  shoulders.name='shoulders';
+  shoulders.position.y=1.72;
+  root.add(shoulders);
+  if(build) for(const part of body){
+    const factor=THREE.MathUtils.lerp(waistWidth,shoulderWidth,THREE.MathUtils.smoothstep(part[2],1.61,1.81));
+    part[1]*=factor;
+    part[4]*=factor;
+  }
   const torso = new THREE.Mesh(buildGeometry(body), fabric);
+  torso.position.y=-1.72;
   torso.castShadow = torso.receiveShadow = true;
-  root.add(torso);
+  shoulders.add(torso);
 
   function arm(sign) {
     const group = new THREE.Group();
-    group.position.set(sign * .49, 1.94, 0);
+    group.position.set(sign * .49 * shoulderWidth, 1.94-shoulders.position.y, 0);
+    group.scale.x=[1,.91,1.09,1.12][build];
     const parts = [];
     const add = (c, x, y, z, w, h, d) => parts.push([c, x, y, z, w, h, d]);
     add(coat, 0, -.24, 0, .245, .64, .35);
@@ -158,7 +187,7 @@ export function buildCharacter({root, seat, colors, appearance}) {
     const sleeve = new THREE.Mesh(buildGeometry(parts), fabric);
     sleeve.castShadow = true;
     group.add(sleeve);
-    root.add(group);
+    shoulders.add(group);
     return group;
   }
   const leftArm = arm(-1);
@@ -166,6 +195,7 @@ export function buildCharacter({root, seat, colors, appearance}) {
 
   const head = new THREE.Group();
   head.position.y = 2.39;
+  head.scale.set(build===1?.92:build===2?1.08:build===3?.97:1,build===1?1.05:build===2?.94:1,1);
   root.add(head);
   const face = [];
   const addFace = (c, x, y, z, w, h, d) => face.push([c, x, y, z, w, h, d]);
@@ -254,7 +284,7 @@ export function buildCharacter({root, seat, colors, appearance}) {
     const eye=new THREE.Group();
     eye.position.set(sign*.125,.067,-.311);
     const iris=new THREE.Mesh(buildGeometry([
-      [ink,0,0,0,.067,.09,.019],
+      [ink,0,0,.01,.067,.084,.04],
       [0xffffff,-sign*.017,.029,-.011,.028,.029,.011],
     ]),fabric);
     iris.name='pupil';
@@ -284,7 +314,7 @@ export function buildCharacter({root, seat, colors, appearance}) {
     arm.add(wrist);
     return wrist;
   });
-  let opening = 0, spread = .5, gaze = 0, browLift = 0, gesture=0;
+  let opening = 0, spread = .5, gaze = 0, verticalGaze=0, browLift = 0, gesture=0;
   const lids = new THREE.Mesh(buildGeometry([
     [skin, -.125, .07, -.318, .126, .13, .02],
     [skin, .125, .07, -.318, .126, .13, .02]
@@ -293,8 +323,8 @@ export function buildCharacter({root, seat, colors, appearance}) {
   head.add(lids);
 
   return {
-    head, leftArm, rightArm,
-    animate(t, speech, motion = 1, dt = 1/60, lookYaw = 0) {
+    head, shoulders, leftArm, rightArm, legs,
+    animate(t, speech, motion = 1, dt = 1/60, lookYaw = 0, lookPitch = 0) {
       const phase = (t + seat * 1.37) % (3.7 + seat % 4 * .32);
       lids.visible = motion > 0 && phase < .14;
       const target = speech?.level ?? 0;
@@ -307,16 +337,24 @@ export function buildCharacter({root, seat, colors, appearance}) {
       weights[2] = opening*Math.max(0,2*spread-1);
       weights[1] = opening-weights[0]-weights[2];
       const syllable=motion?Math.min(1,target):0;
-      browLift += (syllable*.043-browLift)*ease(14);
-      gaze += ((motion?THREE.MathUtils.clamp(lookYaw,-.95,.95):0)-gaze)*ease(7);
+      const speakingBeat=Math.max(0,Math.sin(t*2.2+seat*2.73))*.65+.35;
+      browLift += (syllable*speakingBeat*.043-browLift)*ease(14);
+      // The eyes lead the head (13–15/s), then recenter as it catches up.
+      const eyeEase=motion?ease(42):1;
+      gaze += ((motion?THREE.MathUtils.clamp(lookYaw,-.95,.95):0)-gaze)*eyeEase;
+      verticalGaze += ((motion?THREE.MathUtils.clamp(lookPitch,-.75,.75):0)-verticalGaze)*eyeEase;
       for (const [i,brow] of brows.entries()) {
         brow.position.y=.171+browLift*(i===0?1.1:.9);
         brow.rotation.z=motion*(i===0?-1:1)*syllable*.055;
         eyes[i].position.x=(i===0?-.125:.125)+gaze*.028;
+        eyes[i].position.y=.067+verticalGaze*.018;
       }
-      gesture += (syllable-gesture)*ease(syllable>gesture?12:5);
-      wrists[0].rotation.z=motion*gesture*(.23+.18*Math.sin(t*7.1+seat));
-      wrists[1].rotation.z=-motion*gesture*(.23+.18*Math.sin(t*6.7+seat*.73));
+      // Short, staggered gestures leave quiet spaces between spoken phrases.
+      const beat=(t*.68+seat*.337)%3.8;
+      const gestureTarget=syllable>0.1 && beat<1.25 ? syllable*Math.sin(Math.PI*beat/1.25) : 0;
+      gesture += (gestureTarget-gesture)*ease(gestureTarget>gesture?7:5);
+      wrists[0].rotation.z=motion*gesture*(.18+.10*Math.sin(t*4.1+seat));
+      wrists[1].rotation.z=-motion*gesture*(.15+.10*Math.sin(t*3.7+seat*.73));
       const breath=motion?Math.sin(t*1.65+seat*.79):0;
       torso.scale.y=1+breath*.0038;
       head.position.y=2.39+breath*.009+motion*.014*Math.sin(t*.31+seat);

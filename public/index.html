@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/cards.css">
 <link rel="stylesheet" href="/powers.css">
 <link rel="stylesheet" href="/v3.css">
+<link rel="stylesheet" href="/village.css">
 <script type="importmap">{"imports":{"three":"/three.module.min.js"}}</script>
 </head>
 <body data-screen="home">
@@ -51,16 +52,17 @@
     <button id="landscapeNext" aria-label="Décor suivant">›</button>
   </div>
 </div>
-<section id="lobby" class="panel" hidden>
+<section id="lobby" class="panel" hidden aria-label="Livre du village">
   <div class="lobbyHead">
-    <div><h2>Salon privé</h2><p>Préparez votre partie autour du feu.</p></div>
+    <div><h2>Le livre du village</h2><p id="readySummary"></p></div>
     <div class="invite"><button id="copy" title="Copier le lien du salon"><b id="code"></b><span data-icon="copy"></span></button><small>Copier le lien du salon</small></div>
   </div>
   <div class="lobbyGrid">
     <div class="lobbyPeople">
-      <div class="bookTools"><button id="seeVillage">Voir le village</button><button id="share" hidden>Partager</button></div>
+      <div class="bookTools"><button id="seeVillage">Fermer le livre</button><button id="share" hidden>Partager</button></div>
       <h3>Autour du feu <span id="joined"></span></h3>
       <div id="seats"></div>
+      <ul id="campSummary" aria-label="Répartition des rôles"></ul>
       <p id="lobbyHint"></p>
       <div id="inviteInfo"><small id="reach"></small><button type="button" id="renew" hidden>Renouveler le lien</button></div>
       <fieldset id="voiceConfig"><legend>Conversation vocale</legend>
@@ -83,7 +85,18 @@
   </div>
   <div class="lobbyActions"><span id="hostHint"></span><button class="btn apply" id="applyConfig" type="button">Enregistrer</button><button class="btn gold" id="start">Lancer la partie</button></div>
 </section>
-<div id="villageBar" hidden><button id="showLobby" class="btn">Retour au salon</button><span id="villageCount"></span></div>
+<section id="villageBar" aria-label="Autour du feu" hidden>
+  <button id="inviteVillage" type="button" title="Copier le lien d’invitation"><span data-icon="copy"></span><span>Inviter</span><b id="villageCode"></b></button>
+  <div id="assembly">
+    <div id="villageCount" role="status"></div>
+    <div class="villageActions">
+      <button id="dress" type="button" class="btn">Mon personnage</button>
+      <button id="showLobby" type="button" class="btn" aria-controls="lobby"><span data-icon="book"></span>Livre du village</button>
+      <button id="ready" type="button" class="btn" aria-pressed="false">Je suis prêt</button>
+      <button id="ignite" type="button" class="btn gold">Lancer la partie</button>
+    </div>
+  </div>
+</section>
 <section id="game" hidden>
   <button id="identity" title="Voir mon rôle"></button>
   <button id="composition" title="Voir la composition">Composition</button>

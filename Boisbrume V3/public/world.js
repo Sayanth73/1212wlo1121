@@ -10,6 +10,8 @@ import {buildHearth} from './hearth.js';
 import {buildPlaza} from './plaza.js';
 import {buildHorizon} from './horizon.js';
 import {buildCharacter} from './characters.js';
+import {poseHead} from './regard.js';
+import {createArrivals} from './arrivals.js';
 import {buildCottages} from './cottages.js';
 import {buildForest} from './forest.js';
 import * as THREE from 'three';
@@ -74,7 +76,7 @@ export function createWorld(canvas) {
     normal:{scale:1,max:1.32,shadow:1536,delay:15},
     high:{scale:1.12,max:1.8,shadow:3072,delay:15}
   };
-  let profile;
+  let profile,lobbyView=false;
   function setQuality(level){
     profile=profiles[level]??profiles.normal;
     renderer.setPixelRatio(Math.min(profile.max,(window.devicePixelRatio||1)*profile.scale));
@@ -351,8 +353,10 @@ export function createWorld(canvas) {
     renderer.shadowMap.needsUpdate=true;
   }
   let titleView=false, stationarySky=false;
+  const arrivals=createArrivals();
   const daylight=createDaylight();
   let yaw = 0, pitch = 0;
+  let dread=0, dreadTarget=0;
 
   let cameraTarget = new THREE.Vector3(-13, 6.8, 18.4);
   let cameraLook = new THREE.Vector3(-6.2, 2.1, 0);
@@ -391,7 +395,9 @@ export function createWorld(canvas) {
     makeBox(plinth,'stoneLight',0,.69,0,1.42,.14,1.34);
     makeBox(plinth,'stone',0,.785,0,1.33,.06,1.25);
     makeBox(plinth,'plankDark',0,.865,0,1.23,.11,1.16);
-    const {head,leftArm,rightArm,animate}=buildCharacter({root,seat,colors:c,appearance});
+    const character=new THREE.Group();
+    root.add(character);
+    const {head,shoulders,leftArm,rightArm,animate,legs}=buildCharacter({root:character,seat,colors:c,appearance});
     // Ground contact remains visible in indirect light and under the moon.
     const shadow=new THREE.Mesh(new THREE.PlaneGeometry(2.5,2.45),contact);
     shadow.position.y=.593;
@@ -452,14 +458,25 @@ export function createWorld(canvas) {
     root.add(voteBeacon);
     root.userData.playerId=id;
     avatars.set(id,{appearanceKey:JSON.stringify(appearance),root,plinth,head,leftArm,rightArm,animate,ring:selectRing,crown,packMask,vampireSign,
-      speakerRing,speakerBars,voteBeacon,
-      seat,alive:true,gaze:0});
+      speakerRing,speakerBars,voteBeacon,shoulders,character,legs,
+      seat,alive:true,gaze:0,pitch:0,looking:false});
+  }
+
+  function look(person) {
+    const obj=avatars.get(person.id);
+    if(!obj)return;
+    obj.looking=!!person.looking;
+    obj.gaze=obj.looking?person.gaze:0;
+    obj.pitch=obj.looking?person.pitch:0;
   }
 
   function update({players=[],me=null,night=false,selected=null,hovered=null,
     weather="clear",seed="BOISBRUME",offset=0,flashes=true,publicTalk=false,spectator=false,ended=false,
+    dread:publicLoss=0,lobby=false,
     map='bois',title=false,fixedSky=false,eveningSky=night,skyElapsed,playerCount=0,seatCount:givenSeatCount=0}={}) {
     applyMap(map);
+    dreadTarget=publicLoss;
+    if (title || lobby || ended) dread=0;
     climate={weather,seed,offset,flashes};
     followSpeaker=publicTalk;
     spectatorControls.active=!!spectator&&!ended;
@@ -477,6 +494,11 @@ export function createWorld(canvas) {
 
     daylight.set(eveningSky,performance.now(),{instant:title!==titleView,elapsed:skyElapsed});
     titleView=title;
+    lobbyView=lobby;
+    if(!lobby && camera.near!==.08){
+      camera.near=.08;
+      camera.updateProjectionMatrix();
+    }
     stationarySky=fixedSky;
     const valid=new Set(active.map(p=>p.id));
     function discard(id,obj){
@@ -504,14 +526,16 @@ export function createWorld(canvas) {
         obj.root.position.copy(pos);
         obj.root.rotation.y=Math.atan2(pos.x,pos.z);
       }
-      obj.gaze=night?0:(p.gaze||0);
+      look(night?{id:p.id}:p);
       obj.idle=!me||p.bot;
       obj.root.visible=obj.alive&&p.id!==me;
       obj.crown.visible=Boolean(p.isCaptain);
       obj.packMask.visible=Boolean(p.packVisible);
       obj.vampireSign.visible=Boolean(p.clanVisible);
-      obj.ring.visible=obj.alive&&(p.id===selected||p.id===hovered);
-      obj.ring.material.color.set(p.id===selected?0xf9ce80:0xb6e5d2);
+      const ready=lobby&&p.ready&&p.online;
+      obj.ring.visible=obj.alive&&(ready||p.id===selected||p.id===hovered);
+      obj.ring.material.color.set(ready?0x86dca3:p.id===selected?0xf9ce80:0xb6e5d2);
+      obj.ring.material.emissive.set(ready?0x24784b:0xffb860);
       const speaking=obj.root.visible&&speakerIds.has(String(p.id));
       obj.speakerRing.visible=speaking;
       obj.speakerBars.visible=speaking;
@@ -535,6 +559,7 @@ export function createWorld(canvas) {
       }
       marker.position.copy(seatPosition(seat,seatCount));
     }
+    arrivals.sync(lobby,active,avatars,performance.now());
     departures.reconcile(active,avatars,seatCount);
     const mine=active.find(p=>p.id===me);
     if(mine){
@@ -558,14 +583,11 @@ export function createWorld(canvas) {
       }else if(endingView){
         cameraTarget.set(-12,6.2,15.5);
         cameraLook.set(0,2,0);
-      }else{
-        cameraTarget.set(-7.7,6.8,10.8);
-        cameraLook.set(-2,2.1,0);
-      }
+      }else frameVillage();
       wasSpectator=false;
       selfView.visible=false;
       selfView.userData.playerId=null;
-      const nextFov=title?67:72;
+      const nextFov=title?67:lobby?camera.fov:72;
       if(camera.fov!==nextFov){camera.fov=nextFov;camera.updateProjectionMatrix();}
     }
   }
@@ -615,12 +637,28 @@ export function createWorld(canvas) {
     }
     return chosen;
   }
+  function frameVillage(){
+    // Look between two seats. A steeper portrait view fits the same circle
+    // on a phone without pulling the camera through the nearest cottage.
+    const narrow=THREE.MathUtils.clamp((1.2-camera.aspect)/.75,0,1);
+    const radius=seatRadius(seatCount), distance=Math.min(13.15,radius*1.79);
+    cameraTarget.set(-distance*.866,radius*(1.01+narrow*.74)+Math.max(0,radius-7.35)*.85,-distance*.5);
+    const crowd=(radius-7.35)/2.75;
+    cameraLook.set(0,1.35-crowd*2.5,0);
+    const fov=Math.max(67+crowd*10,2*Math.atan((.573+.1*crowd)/camera.aspect)*180/Math.PI);
+    // When the eye rises into overhanging branches, exclude the canopy
+    // in front of the lens, keeping even the closest plinth in the view.
+    camera.near=Math.max(.08,cameraTarget.distanceTo(cameraLook)-radius-3.5);
+    camera.fov=fov;
+    camera.updateProjectionMatrix();
+  }
   function resize(){
     const r=canvas.getBoundingClientRect();
     const w=Math.max(1,Math.floor(r.width)),h=Math.max(1,Math.floor(r.height));
     if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio())||camera.aspect!==w/h){
       renderer.setSize(w,h,false);
       camera.aspect=w/h;
+      if(lobbyView)frameVillage();
       camera.updateProjectionMatrix();
     }
   }
@@ -629,12 +667,16 @@ export function createWorld(canvas) {
     const obj=avatars.get(id);
     if(!obj||!obj.alive||!obj.root.visible)return{x:0,y:0,visible:false};
     tempV.copy(obj.root.position).add(headHeight);
+    if(lobbyView){
+      tempV2.copy(obj.character.position).multiplyScalar(obj.root.scale.x).applyQuaternion(obj.root.quaternion);
+      tempV.add(tempV2);
+    }
     tempV.y+=Math.max(obj.crown.visible?.51:0,obj.voteBeacon.visible?.51:0,obj.speakerBars.visible?.79:0);
     tempV.project(camera);
     const rect=canvas.getBoundingClientRect();
     return {x:rect.left+(tempV.x*.5+.5)*rect.width,
       y:rect.top+(-tempV.y*.5+.5)*rect.height,
-      visible:tempV.z>0&&tempV.z<1&&Math.abs(tempV.x)<.98&&Math.abs(tempV.y)<.96};
+      visible:tempV.z>-1&&tempV.z<1&&Math.abs(tempV.x)<.98&&Math.abs(tempV.y)<.96};
   }
   function hit(x,y){
     const rect=canvas.getBoundingClientRect();
@@ -698,6 +740,7 @@ export function createWorld(canvas) {
     lastTime=now;
     const motion=reducedMotion?.matches?0:1;
     const light=daylight.sample(now,!motion);
+    dread+=(dreadTarget-dread)*(motion?1-Math.exp(-dt*.55):1);
     const {dark,dawn,glow,blue,lamps}=light;
     const orbit=skyBodies(light,stationarySky);
     scene.background.copy(daySky).lerp(nightSky,dark);
@@ -707,9 +750,12 @@ export function createWorld(canvas) {
     scene.fog.density=(mapName==='neige'?.021:.014)+glow*.003+blue*.002+(spectatorControls.active?.006:0);
     if(spectatorControls.active)scene.fog.color.lerp(nightSky,.18);
 
-    cottages.update(lamps);
-    hemisphere.intensity=1.92-dark*.82-blue*.23;
+    scene.fog.color.lerp(twilightFog,.3*dread);
+    scene.fog.density+=dread*(.009+.006*dark);
+    cottages.update(lamps,dread);
+    hemisphere.intensity=(1.92-dark*.82-blue*.23)*(1-.16*dread);
     hemisphere.color.setRGB(1.-dark*.72+.16*glow,.91-dark*.45-.12*glow,.83+dark*.17-.22*glow);
+    hemisphere.color.r*=1-.2*dread;
     const sunlight=THREE.MathUtils.smoothstep(orbit.sun[1],0,.38);
     const moonshine=THREE.MathUtils.smoothstep(orbit.moon[1],0,.38);
     sun.intensity=3.45*sunlight*orbit.sunOpacity;
@@ -718,13 +764,13 @@ export function createWorld(canvas) {
       .lerp(horizonTint.copy(amber).lerp(peach,dawn),glow);
     moonlight.intensity=moonshine*2.6*orbit.moonOpacity;
     positionLights(orbit,now);
-    warmLights.forEach((l,i)=>{l.intensity=(6+lamps*35)*
+    warmLights.forEach((l,i)=>{l.intensity=(6+lamps*35)*(1-.45*dread)*
       (1+motion*.045*Math.sin(t*7+i*2.4));});
     garden.update(t,dark,motion);
 
     seasons.update(t,dark,motion);
 
-    smokeMaterial.opacity=.52-dark*.31;
+    smokeMaterial.opacity=(.52-dark*.31)*(1-dread*.88);
     for(let i=0;i<smokePositions.length/3;i++){
       const [sx,sy,sz]=chimneyBases[Math.floor(i/4)];
       const life=(motion?t*.13+i*.25:i*.25)%1;
@@ -763,9 +809,9 @@ export function createWorld(canvas) {
     }
     const weather=weatherLayer.update({...climate,camera,t,dark,motion,orbit,map:mapName,
       quality:profile===profiles.eco?'eco':profile===profiles.high?'high':'normal',now:Date.now()+climate.offset});
-    forest.update(t,dark,motion,weather.wind);
-    hearth.update(t,dark,motion,weather.intensity);
-    radiance.update(t,dark,motion,canvas.height,lamps,weather.intensity);
+    forest.update(t,dark,motion,weather.wind*(1-.55*dread),lobbyView);
+    hearth.update(t,dark,motion,weather.intensity,dread);
+    radiance.update(t,dark,motion,canvas.height,lamps,weather.intensity,dread);
     // A short hold prevents heads flicking from speaker to speaker during overlap.
     if(followSpeaker && (!focusSpeaker || (!speakerIds.has(focusSpeaker) && now>switchAt))){
       focusSpeaker=[...speakerIds].find(id=>avatars.get(id)?.alive)??null;
@@ -776,20 +822,20 @@ export function createWorld(canvas) {
       const speaking=a.speakerRing.visible;
       const voice=speaking?speech.get(String(a.root.userData.playerId)):null;
       let glance=a.idle?motion*Math.sin(t*.75+a.seat*2)*.39:-a.gaze;
-      if(motion&&speaker?.alive&&speaker!==a&&!speaking&&Math.abs(a.gaze)<.08){
+      if(motion&&speaker?.alive&&speaker!==a&&!speaking&&!a.looking){
         const from=a.root.position,to=speaker.root.position;
         const angle=Math.atan2(from.x-to.x,from.z-to.z)-a.root.rotation.y;
         glance=THREE.MathUtils.clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-.93,.93);
       }
-      a.animate(t,voice,motion,dt,glance-a.head.rotation.y);
-      a.head.rotation.y+=(THREE.MathUtils.clamp(glance,-1.25,1.25)-a.head.rotation.y)*
-        (motion?Math.min(1,dt*6):1);
-      a.head.rotation.x=motion*(.04*Math.sin(t*1.55+a.seat*1.3)+
-        (speaking?.07*Math.sin(t*4+a.seat):0));
-      a.leftArm.rotation.x=motion*(Math.sin(t*1.4+a.seat)*.09+
-        (speaking?.15*Math.sin(t*4.4+a.seat):0));
-      a.rightArm.rotation.x=motion*(-Math.sin(t*1.4+a.seat)*.09-
-        (speaking?.15*Math.sin(t*4.4+a.seat):0));
+      a.animate(t,voice,motion,dt,a.head.rotation.y-glance,a.pitch-a.head.rotation.x);
+      const energy=motion*Math.min(1,voice?.level??0);
+      const idlePitch=motion*.023*Math.sin(t*1.55+a.seat*1.3)+energy*.052*Math.sin(t*4+a.seat);
+      poseHead(a,glance,a.pitch,dt,motion,idlePitch);
+      const sway=motion*Math.sin(t*1.4+a.seat)*.046;
+      const gesture=energy*(.28+.22*Math.sin(t*3.1+a.seat))*Math.max(0,Math.sin(t*1.75+a.seat*2.4));
+      const ease=1-Math.exp(-dt*9);
+      a.leftArm.rotation.x+=(sway+gesture*(a.seat%2?1:.4)-a.leftArm.rotation.x)*ease;
+      a.rightArm.rotation.x+=(-sway+gesture*(a.seat%2?.4:1)-a.rightArm.rotation.x)*ease;
       a.ring.scale.setScalar(1+motion*Math.sin(t*3.5)*.045);
       if(speaking){
         a.speakerBars.scale.y=motion?.64+(voice?.level??0)*.75:1;
@@ -801,13 +847,14 @@ export function createWorld(canvas) {
         a.voteBeacon.position.y=3.76+motion*Math.sin(t*3+a.seat)*.09;
       }
     }
+    if(arrivals.update(now,motion))renderer.shadowMap.needsUpdate=true;
     if(departures.update(now,!motion,camera.position))renderer.shadowMap.needsUpdate=true;
     horizon.update(camera,t,light,motion,orbit,weather);
     renderer.render(scene,camera);
   }
   update();
   frame();
-  return {update,turn,setQuality,focus,hit,aimTarget,project,strike,reset,speakers,
+  return {update,turn,setQuality,focus,hit,aimTarget,project,strike,reset,speakers,look,pitch:()=>pitch,
     setSpeech:shapes=>{speech=shapes;},
     gaze:()=>Math.atan2(Math.sin(yaw),Math.cos(yaw))};
 }

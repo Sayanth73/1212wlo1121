@@ -63,7 +63,7 @@ async function person(name, code) {
   await page.fill('#name', name);
   if(code) assert.equal(await page.inputValue('#roomCode'),code);
   await page.click('#login button');
-  await page.locator('#lobby').waitFor({ state: 'visible' });
+  await page.locator('#villageBar').waitFor({ state: 'visible' });
   return page;
 }
 
@@ -95,16 +95,18 @@ try {
   const host = await person('Cléo');
   const relay=!!internet||process.env.DIRECT!=='1';
   if(internet){
-    await host.locator('#copy').click();
+    await host.locator('#inviteVillage').click();
     invitation=await host.evaluate(()=>window.invitation);
     assert.ok(invitation.startsWith('https://')&&invitation.includes('#invitation='));
     assert.ok(!invitation.includes('#hote='));
   }else if(relay){
+    await host.click('#showLobby');
     await host.locator('#relay').check();
     await host.locator('#applyConfig').click();
     await host.waitForFunction(() => window.latestGameState?.config?.relay === true);
+    await host.click('#seeVillage');
   }
-  const code = (await host.locator('#code').innerText()).trim();
+  const code = (await host.locator('#villageCode').innerText()).trim();
   const guest = await person('Jules', code);
   if(internet){
     assert.ok(await guest.evaluate(()=>window.isSecureContext && !location.hash && window.latestGameState.internet));

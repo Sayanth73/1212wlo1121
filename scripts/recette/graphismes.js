@@ -26,7 +26,7 @@ try {
   page.setDefaultTimeout(18000);
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
-    if (message.type() === 'error') errors.push(message.text());
+    if (message.type() === 'error') errors.push([message.location().url, message.text()].filter(Boolean).join(' '));
   });
   await page.addInitScript(() => {
     window.gameState = null;
@@ -73,8 +73,11 @@ try {
   await page.click('#create');
   await page.fill('#name', 'Cleo');
   await page.click('#login button');
+  await page.locator('#villageBar').waitFor({ state: 'visible' });
+  const roomCode = await page.locator('#villageCode').innerText();
+  await page.click('#showLobby');
   await page.locator('#lobby').waitFor({ state: 'visible' });
-  const roomCode = await page.locator('#code').innerText();
+  assert.equal(await page.innerText('#code'), roomCode);
   assert.match(roomCode, /^[A-Z0-9]{5}$/);
   const guests = [];
   // The backend handles a real twenty-seat salon. Only one canvas is needed

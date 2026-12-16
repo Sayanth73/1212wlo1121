@@ -71,7 +71,7 @@ export function createFallback(canvas){
   const circle=(x,y,r,col)=>{c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();};
   const line=(x,y,xx,yy,width,col)=>{c.strokeStyle=col;c.lineWidth=width;c.beginPath();c.moveTo(x,y);c.lineTo(xx,yy);c.stroke();};
   const tint=(color,amount)=>{const v=parseInt(color.slice(1),16);return `rgb(${Math.max(0,Math.min(255,(v>>16)+amount))},${Math.max(0,Math.min(255,((v>>8)&255)+amount))},${Math.max(0,Math.min(255,(v&255)+amount))})`;};
-  function cottage(x,y,size,map,night,index,t,lamps){
+  function cottage(x,y,size,map,night,index,t,lamps,dread){
     const wall=mix(map.wall,'#947e72',night);
     rect(x-size*1.05,y-size*1.38,size*2.10,size*1.38,wall);
     rect(x-size*1.05,y-size*.24,size*2.1,size*.24,'#655a50');
@@ -80,7 +80,7 @@ export function createFallback(canvas){
       line(x+side*size*.91,y-size*.45,x+side*size*.35,y-size*1.1,size*.095,'#51382c');
       const wx=x+side*size*.64;
       rect(wx-size*.21,y-size*.99,size*.42,size*.4,'#46352d');
-      rect(wx-size*.16,y-size*.95,size*.32,size*.29,mix('#e6bd74','#ffd37b',lamps));
+      rect(wx-size*.16,y-size*.95,size*.32,size*.29,mix(mix('#e6bd74','#ffd37b',lamps),'#443c42',dread*.86));
       rect(wx-size*.025,y-size*.98,size*.05,size*.36,'#583f30');
       rect(wx-size*.24,y-size*.58,size*.48,size*.08,'#594031');
       rect(wx-size*.25,y-size*.49,size*.5,size*.12,map.tree);
@@ -214,7 +214,20 @@ export function createFallback(canvas){
     c.strokeStyle=mix('#817060','#6d5e55',night);c.lineWidth=Math.max(2,size*.11);
     c.beginPath();c.ellipse(cx,cy,W*.17,H*.083,0,0,Math.PI*2);c.stroke();
     for(let n=0;n<24;n++)grove((n+.24)*W/23,H*.59,size*(.48+(n%4)*.07),map,night,n,t);
-    for(let n=0;n<5;n++)cottage((n+.48)*W/5,H*.58,size*(.70+(n%2)*.17),map,night,n,t,lamps);
+    const dread=Math.max(0,Math.min(1,state.dread||0));
+    for(let n=0;n<5;n++)cottage((n+.48)*W/5,H*.58,size*(.70+(n%2)*.17),map,night,n,t,lamps,dread);
+    if(dread){
+      // Keep the fire, people and voting cues in front of the mist.
+      const fog=c.createLinearGradient(0,H*.2,0,H*.75);
+      const hue=mix('#c4c8cb','#71839f',night);
+      fog.addColorStop(0,hue+'00');
+      fog.addColorStop(.61,hue+'93');
+      fog.addColorStop(1,hue+'00');
+      c.save();
+      c.globalAlpha=dread;
+      rect(0,H*.2,W,H*.55,fog);
+      c.restore();
+    }
     if(state.map==='neige')for(let i=0;i<55;i++){
       const a=i*2.399963,r=.2+(i*17%47)/50;
       rect(cx+Math.sin(a)*W*.52*r,cy+Math.cos(a)*H*.27*r,size*.11,size*.04,'#ecf5f6');
@@ -290,24 +303,44 @@ export function createFallback(canvas){
       return placeInfo?{p,...placeInfo}:null;
     }).filter(Boolean).sort((a,b)=>a.s-b.s);
     people.forEach(({p,x,y,s})=>{
-      const seat=p.seat,{coat,hair,skin,style,accessory,scarf}=getLook(seat,p.appearance);
+      const seat=p.seat,{coat,hair,skin,style,accessory,scarf,build=0}=getLook(seat,p.appearance);
       const talking=speakerIds.has(String(p.id));
-      rect(x-s*.8,y,s*1.6,s*.18,selected===p.id||hovered===p.id?'#ffcc60':'#938b76');
-      rect(x-s*.37,y-s*.41,s*.74,s*.45,'#433a34');
+      rect(x-s*.8,y,s*1.6,s*.18,state.lobby&&p.ready&&p.online?'#79d69a':selected===p.id||hovered===p.id?'#ffcc60':'#938b76');
+      const shoulders=s*[1,.84,1.10,1.17][build];
+      const waist=s*[1,.84,1.15,.96][build];
+      const motion=!reduced?.matches;
+      const beat=motion?Math.sin(t*2.3+seat*4):0;
+      rect(x-waist*.37,y-s*.41,waist*.74,s*.45,'#433a34');
       for(const side of [-1,1]){
-        rect(x+side*s*.19-s*.16,y-s*.48,s*.32,s*.47,'#483b36');
-        rect(x+side*s*.19-s*.17,y-s*.12,s*.34,s*.18,'#292829');
+        rect(x+side*waist*.19-waist*.16,y-s*.48,waist*.32,s*.47,'#483b36');
+        rect(x+side*waist*.19-waist*.17,y-s*.12,waist*.34,s*.18,'#292829');
       }
-      rect(x-s*.59,y-s*1.55,s*1.18,s*1.02,tint(coat,-25));
-      rect(x-s*.48,y-s*1.62,s*.96,s*.93,coat);
-      rect(x-s*.59,y-s*1.60,s*1.18,s*.15,tint(coat,25));
-      rect(x-s*.5,y-s*.76,s,s*.12,'#473124');
+      rect(x-waist*.59,y-s*1.55,waist*1.18,s*1.02,tint(coat,-25));
+      rect(x-waist*.48,y-s*1.62,waist*.96,s*.93,coat);
+      rect(x-shoulders*.59,y-s*1.60,shoulders*1.18,s*.15,tint(coat,25));
+      rect(x-waist*.5,y-s*.76,waist,s*.12,'#473124');
       rect(x-s*.06,y-s*.8,s*.13,s*.18,'#c9a16c');
       for(const side of [-1,1]){
-        rect(x+side*s*.69-s*.12,y-s*1.48,s*.23,s*.77,coat);
-        rect(x+side*s*.69-s*.12,y-s*.77,s*.23,s*.17,tint(coat,26));
-        rect(x+side*s*.69-s*.1,y-s*.61,s*.2,s*.16,skin);
+        const arm=x+side*(shoulders*.56+s*.13);
+        const gesture=talking&&motion&&side===(seat%2?1:-1);
+        const lift=s*(.018*beat+(gesture?.10+.065*Math.sin(t*5+seat):0));
+        rect(arm-s*.12,y-s*1.48,s*.23,s*.77-lift,coat);
+        rect(arm-s*.12,y-s*.77-lift,s*.23,s*.17,tint(coat,26));
+        rect(arm-s*.1,y-s*.61-lift,s*.2,s*.16,skin);
       }
+      rect(x-s*.31,y-s*1.57,s*.62,s*.26,tint(coat,32));
+      rect(x-s*.12,y-s*1.55,s*.24,s*.28,'#e4cba5');
+      rect(x-s*.065,y-s*1.42,s*.13,s*.12,'#c7a06c');
+      if(seat%3===0)for(const side of [-1,1])rect(x+side*s*.33-s*.08,y-s*1.38,s*.16,s*.07,'#b8935d');
+      rect(x-shoulders*.5,y-s*1.57,shoulders,s*.11,scarf);
+      // The characters face the viewer, so their right is screen left.
+      const horizontal=p.looking?-Math.max(-1,Math.min(1,(p.gaze||0)/1.1)):0;
+      const vertical=p.looking?-Math.max(-1,Math.min(1,(p.pitch||0)/.75)):0;
+      c.save();
+      const neck=y-s*1.54;
+      c.translate(x+s*.078*horizontal,neck+s*(.035*vertical+.012*beat));
+      c.scale([1,.92,1.08,.97][build],[1,1.05,.94,1][build]);
+      c.translate(-x,-neck);
       rect(x-s*.49,y-s*2.5,s*.98,s*.96,skin);
       rect(x-s*.49,y-s*2.5,s*.98,s*.13,tint(skin,12));
       // Voxel hairstyles follow the same palette and seven silhouette families.
@@ -324,11 +357,14 @@ export function createFallback(canvas){
         rect(x-s*.53,y-s*2.57,s*.24,s*.20,hair);
         rect(x+s*.36,y-s*2.57,s*.18,s*.24,hair);
       }
+      c.save();
+      c.translate(s*.075*horizontal,s*.055*vertical);
       for(const side of [-1,1]){
         const xx=x+side*s*.23;
+        const pupil=xx+s*.068*horizontal,eyeY=y+s*.035*vertical;
         rect(xx-s*.125,y-s*2.18,s*.25,s*.15,'#fff3df');
-        rect(xx-s*.05,y-s*2.17,s*.09,s*.13,'#2e3030');
-        rect(xx-s*.02,y-s*2.16,s*.024,s*.04,'#fff');
+        rect(pupil-s*.045,eyeY-s*2.155,s*.09,s*.10,'#2e3030');
+        rect(pupil-s*.02,eyeY-s*2.15,s*.024,s*.04,'#fff');
         rect(xx-s*.13,y-s*2.29,s*.26,s*.055,hair);
       }
       rect(x-s*.075,y-s*2.01,s*.15,s*.16,tint(skin,-26));
@@ -344,11 +380,7 @@ export function createFallback(canvas){
         rect(x-width*.23,top+height*.67,width*.46,height*.22,'#d36263');
       }
       for(const side of [-1,1])rect(x+side*s*.30-s*.035,y-s*1.9,s*.07,s*.045,'#ce7e6c');
-      rect(x-s*.31,y-s*1.57,s*.62,s*.26,tint(coat,32));
-      rect(x-s*.12,y-s*1.55,s*.24,s*.28,'#e4cba5');
-      rect(x-s*.065,y-s*1.42,s*.13,s*.12,'#c7a06c');
-      if(seat%3===0)for(const side of [-1,1])rect(x+side*s*.33-s*.08,y-s*1.38,s*.16,s*.07,'#b8935d');
-      rect(x-s*.5,y-s*1.57,s,s*.11,scarf);
+      c.restore();
       if(accessory===1){
         rect(x-s*.61,y-s*2.82,s*1.22,s*.23,'#503124');
         rect(x-s*.43,y-s*2.99,s*.86,s*.19,'#644432');
@@ -368,10 +400,11 @@ export function createFallback(canvas){
         rect(x-s*.47,y-s*2.43,s*.94,s*.43,'#28343d');
         for(const dx of [-.38,.22]){
           rect(x+s*dx,y-s*2.64,s*.18,s*.29,'#28343d');
-          rect(x+s*(dx+.11),y-s*2.25,s*.09,s*.08,'#ffbd69');
+          rect(x+s*(dx+.05+.045*horizontal),y-s*(2.25-.055*vertical),s*.09,s*.08,'#ffbd69');
         }
         rect(x-s*.11,y-s*2.06,s*.22,s*.14,'#28343d');
       }
+      c.restore();
       if(p.clanVisible){
         rect(x-s*.33,y-s*1.16,s*.21,s*.11,'#9b3346');
         rect(x+s*.12,y-s*1.16,s*.21,s*.11,'#9b3346');
@@ -450,6 +483,8 @@ export function createFallback(canvas){
     speakers(ids=[]){speakerIds=new Set((Array.isArray(ids)?ids:[]).map(String));draw();},
     setSpeech(shapes){speech=shapes;},
     aimTarget,
+    look(){if(reduced?.matches)draw();},
+    pitch:()=>pitch,
     gaze:()=>wrap(yaw)
   };
   function aimTarget(){

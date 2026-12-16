@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {windowLight} from './cottages.js';
 
 // Local light halos share a point batch, with depth testing behind the players.
 // Positions are derived from the lanterns and the actual cottage windows.
@@ -7,7 +8,9 @@ export function buildRadiance({scene,houseAngles}){
   const add=(x,y,z,size,r,g,b,mode=0)=>{
     origins.push(x,y,z);sizes.push(size);hues.push(r,g,b);modes.push(mode);
   };
-  for(const [x,z,,s,variant] of houseAngles){
+  const windows=[];
+  for(const [x,z,,s=1,variant=0] of houseAngles){
+    windows.push(sizes.length);
     const a=Math.atan2(x,z),w=(4+variant*.35)*.34;
     const windowAt=(dx,y,d,radius)=>add(x+s*(dx*Math.cos(a)-d*Math.sin(a)),y*s,z-s*(d*Math.cos(a)+dx*Math.sin(a)),radius*s,1,.42,.09);
     windowAt(-w,2.51,2.97,3.5);
@@ -74,7 +77,19 @@ export function buildRadiance({scene,houseAngles}){
       }`});
   const radiance=new THREE.Points(geometry,material);
   radiance.frustumCulled=false;radiance.renderOrder=2;scene.add(radiance);
-  return {update(t,dark,motion,height,lamps,rain=0){
+  let previousDread;
+  return {update(t,dark,motion,height,lamps,rain=0,dread=0){
+    if (previousDread !== dread) {
+      previousDread = dread;
+      const hue = geometry.attributes.hue;
+      for (let i = 0; i < windows.length; i++) {
+        const strength = .52 * windowLight(i, dread);
+        // Only the three facade windows fade. Porch lanterns stay lit.
+        for (let j = windows[i]; j < windows[i] + 3; j++)
+          hue.setXYZ(j, strength, .42 * strength, .09 * strength);
+      }
+      hue.needsUpdate = true;
+    }
     uniforms.clock.value=t*motion;
     uniforms.dark.value=dark;
     uniforms.lamps.value=lamps;

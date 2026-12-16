@@ -17,8 +17,11 @@ if [[ -n "$HTTPS_CERT" ]]; then
 fi
 # A previous build can still be listening after a ZIP has been replaced.
 # Never interrupt its games or silently send this player back to that build.
+version=$(node server.js --fingerprint)
 same_game() {
-  curl --max-time 2 --silent --fail "$url/capture.js" | cmp -s public/capture.js -
+  local headers
+  headers=$(curl --max-time 2 --silent --fail --head "$url/health") || return 1
+  printf '%s\n' "$headers" | tr -d '\r' | grep -Fixq "X-Boisbrume-Version: $version"
 }
 for attempt in {1..12}; do
   url="$protocol://localhost:$PORT"

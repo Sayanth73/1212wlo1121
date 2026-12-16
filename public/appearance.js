@@ -24,6 +24,11 @@ export function normalizeAppearance(raw) {
     if (!Number.isInteger(value) || value<0 || value>max) return null;
     result[name]=value;
   }
+  // Optional in version 1 so existing saved characters keep their exact look.
+  if (raw.build !== undefined) {
+    if (!Number.isInteger(raw.build) || raw.build < 0 || raw.build > 3) return null;
+    result.build = raw.build;
+  }
   return result;
 }
 

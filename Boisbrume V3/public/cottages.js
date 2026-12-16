@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// One box and four instanced draws serve the whole village. Color is stored per
+// The whole village shares a single box geometry. Color is stored per
 // instance so every cottage may have its own timber, plaster and roof tiles.
 const geometry = new THREE.BoxGeometry(1, 1, 1);
 const color = value => new THREE.Color(value);
@@ -8,6 +8,7 @@ const colors = {
   foundation: 0x797970, mortar: 0x9c9683, plaster: 0xdcc7a4,
   plasterShade: 0xc7ae89, timber: 0x43312a, timberLight: 0x80583d,
   timberHighlight: 0xa8794d, roof: 0x614438, roofShade: 0x422e2e,
+  plasterWear: 0xb79d7a, slate: 0x565458, moss: 0x46513b,
   roofLight: 0x8c5d43, door: 0x4b342c, metal: 0x333936,
   brass: 0xe1aa65, glass: 0xffcd78, warmGlass: 0xffe6a4,
   foliage: 0x3d6845, foliageLight: 0x5f8d55,
@@ -21,17 +22,25 @@ const palettes = {
     flower: 0xffd387, berries: 0x8c4745,
     roof: 0x985143, roofShade: 0x683c43, roofLight: 0xb57d4d,
     cloth: 0x4e6676, plaster: 0xe5c8a1,
+    plasterWear: 0xbc8b68, slate: 0x64545a, moss: 0x7b5934,
   },
   neige: {
     foliage: 0x506c64, foliageLight: 0x83a2a0,
     roof: 0x665550, roofLight: 0x8e7871,
     plaster: 0xdfd5c3, plasterShade: 0xcac2b7,
     foundation: 0x8d9797, mortar: 0xa5afad,
+    plasterWear: 0xb7b5aa, slate: 0x6a6569, moss: 0x7b887f,
   },
 };
 
+// A fixed spatial order independent of seating, roles and game events.
+export function windowLight(index, dread) {
+  const start = .02 + ((index * 5 + 3) % 9) * .105;
+  return 1 - THREE.MathUtils.smoothstep(dread, start, start + .13);
+}
+
 export function buildCottages({scene, houseAngles}) {
-  const parts = {structure: [], lantern: [], roofSnow: [], fire: []};
+  const parts = {structure: [], lantern: [], roofSnow: [], panes: []};
   const worldMatrix = new THREE.Matrix4();
   const localMatrix = new THREE.Matrix4();
   const position = new THREE.Vector3();
@@ -40,6 +49,7 @@ export function buildCottages({scene, houseAngles}) {
   const yAxis = new THREE.Vector3(0, 1, 0);
   const zAxis = new THREE.Vector3(0, 0, 1);
   const chimneyBases = [];
+  const fronts = [];
 
   for (let index = 0; index < houseAngles.length; index++) {
     const [x, z, , size = 1, variant = 0] = houseAngles[index];
@@ -48,6 +58,7 @@ export function buildCottages({scene, houseAngles}) {
       new THREE.Quaternion().setFromAxisAngle(yAxis, angle),
       new THREE.Vector3(size, size, size));
     const width = 4.0 + variant * .35;
+    fronts.push({matrix: worldMatrix.clone(), offset: width * .34});
     const depth = 4.5;
     const front = -depth / 2;
 
@@ -56,10 +67,13 @@ export function buildCottages({scene, houseAngles}) {
       rotation.setFromAxisAngle(zAxis, turn);
       scale.set(w, h, d);
       localMatrix.compose(position, rotation, scale);
-      parts[group].push({matrix: worldMatrix.clone().multiply(localMatrix), shade});
+      parts[shade === 'glass' ? 'panes' : group].push({
+        matrix: worldMatrix.clone().multiply(localMatrix), shade, index,
+      });
     };
     const trim = (bx, by, bz, w, h, d) => box('timber', bx, by, bz, w, h, d);
     const details = index % 4;
+    const roofAccent = ['roofShade', 'slate', 'roof', 'roofLight'][details];
 
     // Walls and lower course have enough relief for readable contact shadows.
     box('foundation', 0, .34, 0, width + .65, .68, depth + .55);
@@ -83,6 +97,21 @@ export function buildCottages({scene, houseAngles}) {
         .16, 1.35, .18, side * .53);
       box('timber', side * (width / 2 - .47), 1.48, -front + .18,
         .16, 1.03, .18, side * -.53);
+      // Corner blocks and side-wall braces make the house readable in profile.
+      for (const wallZ of [-1.34, 1.34]) {
+        box('timberLight', side * (width / 2 + .10), 2.48, wallZ,
+          .16, 2.72, .15);
+        box('timber', side * (width / 2 + .14), 1.55, wallZ + .34,
+          .08, .91, .13, side * .41);
+      }
+      box('plasterWear', side * (width / 2 - .24), 1.05,
+        front - .025, .46, .13, .08);
+    }
+    // A staggered row of shallow stones breaks the flat foundation silhouette.
+    for (let course = 0; course < 5; course++) {
+      const bx = (course - 2) * width / 5;
+      box(course % 2 ? 'mortar' : 'foundation', bx, .48,
+        front - .33, width / 6, .12, .07);
     }
 
     // The doorway gets a stepped stone approach, carved lintel and latch.
@@ -95,6 +124,7 @@ export function buildCottages({scene, houseAngles}) {
     box('brass', .43, 1.42, front - .53, .085, .11, .055, 0, 'lantern');
     box('timberHighlight', 0, 2.72, front - .36, 1.74, .25, .34);
     box('roofShade', 0, 2.79, front - .73, 1.63, .15, .61);
+    box('timberLight', 0, 3.03, front - .25, 1.85, .12, .22);
 
     // Two bright windows, small panes and heavy sills remain visible at night.
     for (const side of [-1, 1]) {
@@ -103,6 +133,18 @@ export function buildCottages({scene, houseAngles}) {
       box('glass', wx, 2.53, front - .39, .70, .85, .07, 0, 'lantern');
       box('timber', wx, 2.53, front - .48, .065, .91, .055);
       box('timber', wx, 2.53, front - .49, .77, .06, .055);
+      // Hinged shutters frame each pane without covering the lamp halo.
+      for (const hinge of [-1, 1]) {
+        const shutterX = wx + hinge * .56;
+        box('timberLight', shutterX, 2.54, front - .43,
+          .27, 1.00, .11);
+        for (const slatY of [2.21, 2.48, 2.75])
+          box(roofAccent, shutterX, slatY, front - .51,
+            .23, .04, .045);
+        box('metal', wx + hinge * .45, 2.53, front - .56,
+          .045, .32, .045);
+      }
+      box('timberHighlight', wx, 3.16, front - .40, 1.28, .13, .24);
       box('timberHighlight', wx, 1.96, front - .47, 1.13, .15, .34);
       box('timber', wx, 1.83, front - .60, .97, .23, .42);
       box('foliage', wx, 1.96, front - .62, 1.04, .22, .36);
@@ -135,6 +177,12 @@ export function buildCottages({scene, houseAngles}) {
       box('timberLight',0,y,0,Math.max(.18,2*half-.82),.49,depth+.8);
       box('timber', 0, y - .08, front - .61, 2 * half + .20, .15, .13);
     }
+    // Roof ridges and a different patched row give each gable a character.
+    box(roofAccent, 0, 7.54, 0, .37, .14, depth + 1.43);
+    for (const side of [-1, 1])
+      box(details === 2 ? 'moss' : roofAccent,
+        side * (width / 2 + .31), 4.27, 0,
+        .25, .12, depth + 1.27);
     box('timberHighlight', 0, 7.31, 0, .52, .25, depth + 1.30);
 
     // Carved gable, miniature upper room and individual chimney location.
@@ -203,10 +251,11 @@ export function buildCottages({scene, houseAngles}) {
   const snowMaterial = new THREE.MeshStandardMaterial({
     color: 0xffffff, roughness: .97,
   });
+  const paneMaterial = new THREE.MeshBasicMaterial();
   const meshes = {};
   for (const [key, instances] of Object.entries(parts)) {
     if (!instances.length) continue;
-    const material = key === 'lantern' ? litMaterial : key === 'roofSnow' ? snowMaterial : opaqueMaterial;
+    const material = key === 'panes' ? paneMaterial : key === 'lantern' ? litMaterial : key === 'roofSnow' ? snowMaterial : opaqueMaterial;
     const mesh = new THREE.InstancedMesh(geometry, material, instances.length);
     mesh.castShadow = key === 'structure';
     mesh.receiveShadow = key !== 'lantern';
@@ -220,11 +269,49 @@ export function buildCottages({scene, houseAngles}) {
     meshes[key] = mesh;
   }
 
+  // Clip three solid blocks to the glass, behind the wooden mullions.
+  const walker = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({color: 0x3a2730}), 3);
+  walker.visible = walker.frustumCulled = false;
+  walker.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(walker);
+  const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const blocks = [[.24, 2.55, 2.81], [.14, 2.48, 2.55], [.42, 2.105, 2.49]];
+  function crossing(time, lamps, dread) {
+    walker.visible = false;
+    if (!fronts.length || reducedMotion?.matches || lamps < .3) return;
+    const cycle = Math.floor(time / 7);
+    const progress = (time % 7) / 2.15;
+    if (progress >= 1) return;
+    const index = (cycle * 4 + 2) % fronts.length;
+    if (windowLight(index, dread) < .55) return;
+    const {matrix, offset} = fronts[index];
+    const center = (progress - .5) * 1.12 * (cycle % 2 ? -1 : 1);
+    const wx = cycle % 3 ? offset : -offset;
+    const bob = .026 * Math.sin(progress * Math.PI * 6);
+    let count = 0;
+    for (const [width, bottom, top] of blocks) {
+      const left = Math.max(-.35, center - width / 2);
+      const right = Math.min(.35, center + width / 2);
+      if (right <= left) continue;
+      const low = bottom === 2.105 ? bottom : bottom + bob;
+      localMatrix.makeScale(right - left, top + bob - low, .016);
+      localMatrix.setPosition(wx + (left + right) / 2, (low + top + bob) / 2, -2.685);
+      walker.setMatrixAt(count++, localMatrix.premultiply(matrix));
+    }
+    walker.count = count;
+    walker.visible = count > 0;
+    walker.instanceMatrix.needsUpdate = true;
+  }
+
+  const unlit = color(0x242634), daylight = color(colors.glass), night = color(0xffcc78).multiplyScalar(1.85);
+  const pane = new THREE.Color(), glow = new THREE.Color();
+  let previousDread, previousLamps;
   let activeMap;
   function setMap(map) {
     const next = palettes[map] ? map : 'bois';
     if (next === activeMap) return;
     activeMap = next;
+    previousDread = undefined;
     const palette = palettes[next];
     for (const [key, mesh] of Object.entries(meshes)) {
       if (key === 'roofSnow') {
@@ -238,9 +325,19 @@ export function buildCottages({scene, houseAngles}) {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   }
-  function update(dark) {
+  function update(dark, dread = 0, time = performance.now() / 1000) {
     const t = THREE.MathUtils.clamp(dark, 0, 1);
+    crossing(time, t, dread);
+    if (dread === previousDread && t === previousLamps) return;
+    previousDread = dread;
+    previousLamps = t;
     litMaterial.emissiveIntensity = .34 + t * 1.46;
+    glow.lerpColors(daylight, night, t);
+    for (let i = 0; i < parts.panes.length; i++) {
+      const light = windowLight(parts.panes[i].index, dread);
+      meshes.panes.setColorAt(i, pane.lerpColors(unlit, glow, light));
+    }
+    if (meshes.panes) meshes.panes.instanceColor.needsUpdate = true;
   }
 
   setMap('bois');

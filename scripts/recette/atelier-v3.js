@@ -8,7 +8,7 @@ try{
   const p=await browser.newPage({viewport:{width:1280,height:720}});
   p.setDefaultTimeout(8500);
   p.on('pageerror',e=>errors.push(e.message));
-  p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+  p.on('console',m=>{if(m.type()==='error')errors.push([m.location().url,m.text()].filter(Boolean).join(" "));});
   p.on('dialog',dialog=>dialog.accept());
   await p.goto(s.url);
   await p.click('#graphics');
@@ -22,8 +22,11 @@ try{
   await p.reload();
   assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('bb-look')).coat),'#4e8785');
   await p.click('#create');await p.fill('#name','Jade');await p.click('#login button');
+  await p.waitForSelector('#villageBar');
+  const code=await p.innerText('#villageCode');
+  await p.click('#showLobby');
   await p.waitForSelector('#seats .row');
-  const code=await p.innerText('#code');
+  assert.equal(await p.innerText('#code'),code);
   const guest=await s.client({type:'join',code,name:'Léo'});
   assert.equal(guest.state.players.find(person=>person.name==='Jade').appearance.style,5);
   await p.selectOption('#weather','storm');
@@ -49,7 +52,12 @@ try{
   assert.equal(guest.state.config.weather,'storm');
   assert.equal(guest.state.config.freeSpectate,true);
   await p.click('#showLobby');
-  await p.reload();await p.waitForSelector('#lobby');
+  await p.waitForSelector('#lobby');
+  await p.reload();
+  await p.waitForSelector('#villageBar');
+  assert.equal(await p.innerText('#villageCode'),code);
+  await p.click('#showLobby');
+  await p.waitForSelector('#lobby');
   assert.equal(await p.inputValue('#weather'),'storm');
   assert.equal(await p.isChecked('#freeSpectate'),true);
   assert.equal(guest.state.players.length,2);

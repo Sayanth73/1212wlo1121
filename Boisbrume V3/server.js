@@ -1,9 +1,9 @@
-import {getLook} from './public/appearance.js';
+import {getLook,normalizeAppearance} from './public/appearance.js';
 import { createServer as http } from 'node:http';
 import { createServer as https } from 'node:https';
-import { readFile } from 'node:fs/promises';
-import { extname } from 'node:path';
-import { randomBytes, randomInt } from 'node:crypto';
+import { readFile, readdir } from 'node:fs/promises';
+import { extname, join, relative } from 'node:path';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { WebSocketServer, WebSocket } from 'ws';
 import {access,communicationState,post,resetMessages} from './communications.js';
@@ -11,6 +11,30 @@ import {defaultConfig,deckOf,parseConfig,startError,shuffled} from './config.js'
 import { Game } from './engine.js';
 
 import {routeVoices,voiceState,resetAudio,relayAudio} from './voice-router.js';
+
+// Freeze the identity of this process even if a new archive replaces its files.
+async function sourceVersion() {
+  const root=import.meta.dirname;
+  const sources=(await readdir(root,{withFileTypes:true}))
+    .filter(file=>file.isFile() && /^(?:[^.].*\.js|package(?:-lock)?\.json)$/.test(file.name))
+    .map(file=>file.name);
+  for(const file of await readdir(join(root,'public'),{recursive:true,withFileTypes:true})){
+    if(file.isFile() && /\.(js|html|css|svg|png|webp|ogg|woff2)$/.test(file.name))
+      sources.push(relative(root,join(file.parentPath,file.name)));
+  }
+  const hash=createHash('sha256');
+  for(const name of sources.sort()){
+    const data=await readFile(join(root,name));
+    hash.update(name+'\0'+data.length+'\0').update(data);
+  }
+  return hash.digest('hex');
+}
+const version=await sourceVersion();
+if(process.argv[2]==='--fingerprint'){
+  console.log(version);
+  process.exit(0);
+}
+
 const remote=process.env.PUBLIC_ORIGIN?new URL(process.env.PUBLIC_ORIGIN):null;
 const hostSecret=process.env.HOST_SECRET;
 if(remote&&(remote.protocol!=='https:'||remote.pathname!=='/'||!hostSecret||hostSecret.length<24))
@@ -32,7 +56,7 @@ const protocol=HTTPS_CERT?'https://':'http://';
 server.on('request',async (req,res) => {
   try {
     let path = new URL(req.url,'http://localhost').pathname;
-    if(path==='/health'){res.writeHead(200,{'Content-Type':'text/plain','Cache-Control':'no-store'});res.end('Boisbrume');return;}
+    if(path==='/health'){res.writeHead(200,{'Content-Type':'text/plain','Cache-Control':'no-store','X-Boisbrume-Version':version});res.end('Boisbrume');return;}
     if(path === '/') path='/index.html';
     const mime=types[extname(path)];
     if (!mime || !/^\/[a-zA-Z0-9._/-]+$/.test(path) || path.includes('..') || path.includes('//')) throw Error();
@@ -87,9 +111,14 @@ function broadcast(room) {
   if(!full)room.startAt=null;
   else if(!room.startAt)room.startAt=Date.now()+5000;
   const countdown=room.startAt?Math.ceil((room.startAt-Date.now())/1000):null;
-  const players=room.members.map(({id,name,appearance,seat,ws,gaze,connection})=>({
-    id,name,appearance,seat,connection,online:!!ws,gaze:room.game?.phaseStartedAt===gaze?.at ? gaze?.yaw : 0
-  }));
+  const publicLook=room.game&&['vote','captain','tiebreak'].includes(room.game.phase);
+  const players=room.members.map(({id,name,appearance,ready,seat,ws,gaze,connection})=>{
+    const alive=room.game?.players.find(p=>p.id===id)?.alive;
+    const looking=!!(publicLook&&alive&&ws&&room.game.phaseStartedAt===gaze?.at);
+    return {id,name,appearance,ready:!!ws&&ready,seat,connection,online:!!ws,
+      gaze:looking?gaze.yaw:0,pitch:looking?gaze.pitch:0,looking};
+  });
+  const hiddenLooks=publicLook?players.map(p=>({...p,gaze:0,pitch:0,looking:false})):players;
   const connectedGuest=remote&&room.members.some(m=>m.ws?.origin===remote.origin&&m.id!==room.host);
   const views=new Map();
   if(room.game)for(const m of room.members)if(m.ws)views.set(m.id,room.game.view(m.id));
@@ -114,7 +143,8 @@ function broadcast(room) {
   }
   for (const member of room.members) {
     if(!member.ws) continue;
-    send(member.ws,{type:'state',matchId:room.game?room.matchId:null,code:room.code,host:room.host,me:member.id,players,config:room.config,countdown,inviteUrl:member.inviteUrl,
+    send(member.ws,{type:'state',matchId:room.game?room.matchId:null,code:room.code,host:room.host,me:member.id,
+      players:views.get(member.id)?.me.alive?players:hiddenLooks,config:room.config,countdown,inviteUrl:member.inviteUrl,
       ...communicationState(room,member,views.get(member.id),grants),
       ...voiceState(member),internet:!!remote,
       linkStatus:connectedGuest?'joined':linkStatus,iceServers:member.audio?.relay?[]:iceServers,
@@ -128,6 +158,7 @@ function unbind(ws,explicit=false) {
   const {room,member}=ws;
   if(!room||!member||member.ws!==ws) return;
   member.ws=null;
+  member.gaze=null;
   member.offlineSince=Date.now();
   ws.member=ws.room=null;
   if (explicit) {
@@ -155,6 +186,7 @@ function bind(ws,room,member) {
     old.close(4001,'Reconnexion');
   }
   ws.room=room;ws.member=member;member.ws=ws;member.offlineSince=null;
+  member.gaze=null;
   member.connection=makeID();
   member.inviteUrl=addressFor(ws,room);
   room.emptySince=null;
@@ -194,6 +226,7 @@ function start(room,fast) {
   room.matchId=makeID();
   room.members=current;
   for(const m of current){
+    m.ready=false;
     m.seat=seats.find(p=>p.id===m.id).seat;
     m.gaze=null; m.accepted=new Set();
   }
@@ -227,13 +260,26 @@ function handle(ws,m) {
       if(room.members.some(p=>p.name.toLowerCase()===name.toLowerCase())) return fail(ws,'Ce pseudo est déjà pris.');
     }
     const seat=room.members.length;
-    const member={name,appearance:getLook(seat,m.appearance),id:makeID(),seat,token:randomBytes(24).toString('hex')};
+    const member={name,ready:false,appearance:getLook(seat,m.appearance),id:makeID(),seat,token:randomBytes(24).toString('hex')};
     room.members.push(member);bind(ws,room,member);
     if(room.solo)start(room,true);
     broadcast(room);return;
   }
   const {room,member}=ws;
   const game=room.game;
+  if(m.type==='ready'||m.type==='appearance'){
+    if(game||room.solo||member.ws!==ws)return fail(ws,'Action réservée au salon multijoueur.');
+    if(m.type==='ready'){
+      if(typeof m.ready!=='boolean')return fail(ws,'État de préparation invalide.');
+      if(member.ready===m.ready)return;
+      member.ready=m.ready;
+    }else{
+      const appearance=normalizeAppearance(m.appearance);
+      if(!appearance)return fail(ws,'Apparence invalide.');
+      member.appearance=appearance;
+    }
+    broadcast(room);return;
+  }
   if(m.type==='whisper'){
     const rights=access(room,member.id);
     if(!game||game.phase==='role'||!rights.writing.includes('lovers')||typeof m.enabled!=='boolean')
@@ -247,8 +293,20 @@ function handle(ws,m) {
     broadcast(room);return;
   }
   if(m.type==='look'){
-    if(game&&['vote','captain','tiebreak'].includes(game.phase)&&game.players.find(p=>p.id===member.id)?.alive&&Number.isFinite(m.yaw))
-      member.gaze={at:game.phaseStartedAt,yaw:Math.min(Math.PI,Math.max(-Math.PI,m.yaw))};
+    if(!game||!['vote','captain','tiebreak'].includes(game.phase)||
+       !game.players.find(p=>p.id===member.id)?.alive||member.ws!==ws||
+       m.phaseStartedAt!==game.phaseStartedAt||!Number.isFinite(m.yaw)||!Number.isFinite(m.pitch))return;
+    const now=Date.now();
+    if(member.gaze?.at!==game.phaseStartedAt)member.lastLookAt=0;
+    if(now-(member.lastLookAt??0)<80)return;
+    member.lastLookAt=now;
+    const yaw=Math.min(Math.PI,Math.max(-Math.PI,m.yaw));
+    const pitch=Math.min(.75,Math.max(-.75,m.pitch));
+    member.gaze={at:game.phaseStartedAt,yaw,pitch};
+    for(const other of room.members){
+      if(other!==member&&other.ws&&game.players.find(p=>p.id===other.id)?.alive)
+        send(other.ws,{type:'look',id:member.id,yaw,pitch,phaseStartedAt:game.phaseStartedAt});
+    }
     return;
   }
   if(m.type==='voice'){
