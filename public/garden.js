@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import {byTrail, paveTrails, buildRuins} from './trails.js';
+
 // Garden detail stays outside the playing circle. The six instanced batches
 // keep the number of draw calls fixed when the room fills with players.
 export function buildGarden({scene, houseAngles = []}) {
@@ -17,6 +19,9 @@ export function buildGarden({scene, houseAngles = []}) {
     const cross = Math.abs(hx * z - hz * x) / hr;
     return hx*x+hz*z > 0 && cross < 1.05 && r > 11.9 && r < hr - 3.8;
   });
+
+  paveTrails(put);
+  buildRuins(put);
 
   // Nine irregular stone walks meet the timber ring at the edges of the set.
   for (const [hx, hz] of houseAngles) {
@@ -43,7 +48,7 @@ export function buildGarden({scene, houseAngles = []}) {
     const angle = i * 2.39996323 + random() * .35;
     const radius = 12.45 + random() * 11.8;
     const x = Math.sin(angle) * radius, z = Math.cos(angle) * radius;
-    if (nearHouse(x, z, 3.9) || nearPath(x, z)) continue;
+    if (nearHouse(x, z, 3.9) || nearPath(x, z) || byTrail(x,z)) continue;
     const broad = .66 + random() * .82;
     put('foliage', x, .065, z, broad, .41, broad * .77, i % 3);
     // Alternate small mushroom colonies, stepped fern fronds and wildflowers.
@@ -126,21 +131,21 @@ export function buildGarden({scene, houseAngles = []}) {
 
   const palettes = {
     bois: {
-      stone: [0x807c6f, 0x77766b, 0x999487, 0x5b5b53],
+      stone: [0x807c6f, 0x77766b, 0x999487, 0x5b5b53, 0x987656, 0xac8963, 0xa8825b],
       timber: [0x754d35, 0x8e603d, 0x9b714e],
       foliage: [0x315a3c, 0x508052, 0x637f4c],
       flower: [0xffe6be, 0xf6f4e1, 0xe4a757, 0xc3665a, 0xadbecb, 0xe0c982],
       metal: [0x3e4041], glow: [0xffc878],
     },
     automne: {
-      stone: [0x907967, 0x867164, 0xb4a08a, 0x645348],
+      stone: [0x907967, 0x867164, 0xb4a08a, 0x645348, 0x986544, 0xae7956, 0xb58158],
       timber: [0x805339, 0x956341, 0xad7850],
       foliage: [0x645638, 0x887137, 0x9c7d3b],
       flower: [0xffdb96, 0xefb960, 0xe09152, 0xb85953, 0xb299cf, 0xefc46d],
       metal: [0x3f3d40], glow: [0xffbf75],
     },
     neige: {
-      stone: [0xa5b7bb, 0x879ca4, 0xd9e6e7, 0x687e84],
+      stone: [0xa5b7bb, 0x879ca4, 0xd9e6e7, 0x687e84, 0x879699, 0x99abae, 0x93a4a6],
       timber: [0x6f6861, 0x86766c, 0xa08d7d],
       foliage: [0xa0bfba, 0x729693, 0xc9d9d3],
       flower: [0xecf7f3, 0xd8edf1, 0xbbd4d7, 0xb3d3df, 0xdbe9e4, 0xf5f4e8],

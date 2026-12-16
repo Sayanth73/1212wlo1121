@@ -305,7 +305,13 @@ export function createFallback(canvas){
     people.forEach(({p,x,y,s})=>{
       const seat=p.seat,{coat,hair,skin,style,accessory,scarf,build=0}=getLook(seat,p.appearance);
       const talking=speakerIds.has(String(p.id));
-      rect(x-s*.8,y,s*1.6,s*.18,state.lobby&&p.ready&&p.online?'#79d69a':selected===p.id||hovered===p.id?'#ffcc60':'#938b76');
+      rect(x-s*.8,y,s*1.6,s*.18,selected===p.id||hovered===p.id?'#ffcc60':'#938b76');
+      if(state.lobby){
+        rect(x+s*.41,y-s*.48,s*.31,s*.48,'#38291f');
+        rect(x+s*.46,y-s*.40,s*.21,s*.32,p.ready&&p.online?'#ffe39a':'#726356');
+        rect(x+s*.38,y-s*.48,s*.37,s*.07,'#65412a');
+        rect(x+s*.51,y-s*.54,s*.11,s*.06,'#855331');
+      }
       const shoulders=s*[1,.84,1.10,1.17][build];
       const waist=s*[1,.84,1.15,.96][build];
       const motion=!reduced?.matches;
@@ -493,7 +499,7 @@ export function createFallback(canvas){
     if(pitch<=-Math.PI/3)return g.mine.id;
     let best=1,id=null;
     for(const p of g.players){
-      if(p.id==null||p.id===g.mine.id||p.alive===false)continue;
+      if(p.id==null||p.id===g.mine.id||p.awaiting||p.alive===false)continue;
       const {bearing,distance}=targetBearing(p.seat,g);
       const score=(wrap(bearing-g.focusYaw-yaw)/Math.max(.09,Math.min(.27,.66/distance)))**2+
         (pitch/Math.max(.14,Math.min(.42,1.45/distance)))**2;

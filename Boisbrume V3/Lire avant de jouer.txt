@@ -1,4 +1,4 @@
-Boisbrume V3 • Le village et les regards pour Mac
+Boisbrume V3 • Le village et le Chasseur pour Mac
 
 Garde tous les fichiers ensemble après décompression. Node.js 22 ou plus récent doit être installé. Les bibliothèques nécessaires au jeu sont incluses.
 
@@ -8,7 +8,13 @@ Pour jouer sur le même réseau, utilise « Jouer.command ». Pour inviter des a
 
 Laisse le Mac éveillé et le Terminal ouvert pendant la partie. Ctrl+C dans le Terminal arrête le serveur et ferme ses salons. Les compositions, l’apparence et les bilans sont propres au navigateur et à l’adresse utilisée.
 
-Crée un salon pour découvrir le village autour du feu. Clique sur « Inviter » pour copier le lien, sur « Mon personnage » pour changer de silhouette et sur « Je suis prêt » pour afficher ta coche. L’hôte règle les rôles et les places dans le Livre du village.
+Crée un salon pour découvrir le village autour du feu. Clique sur « Inviter » pour copier le lien, sur « Mon personnage » pour changer de silhouette et sur « Je suis prêt » pour allumer ta lanterne. L’hôte règle les rôles et les places dans le Livre du village.
+
+Dans le salon 3D, glisse autour du feu, zoome avec la molette ou deux doigts, et clique sur un ami pour le voir en portrait. P parcourt les joueurs. R revient à la vue d’ensemble.
+
+À la mort du Chasseur, son tour commence dès l’annonce. Clique directement sur un autre personnage avant la fin des 15 secondes. Le temps écoulé, personne ne t’accompagne. Le canal des morts attend la fin de ton choix.
+
+Avec Cupidon et le Détective, reclique sur ton premier choix pour le retirer. L’annulation d’un vote ne rallonge pas le chrono déjà raccourci.
 
 Pendant les votes publics, tes amis encore en vie voient la direction de ton regard. Utilise la souris, les flèches ou le glissement du doigt. La touche R recentre la vue. Le jeu coupe le partage des regards pendant les actions privées.
 

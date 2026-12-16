@@ -73,8 +73,11 @@ test('Le Chaperon est immunisé avant de consommer la protection du Garde',()=>{
   reach(game,'assassin');
   assert.equal(game.guardTargets.has('p2'),true);
   act(game,4,'vote',2);
-  assert.equal(game.guardTargets.has('p2'),false);
+  // Le premier verdict, même non mortel, réserve la cible jusqu’au matin.
+  assert.equal(game.guardTargets.has('p2'),true);
+  assert.equal(game.nightDeaths.has('p2'),false);
   reach(game,'dawn');
+  assert.ok(game.view('p2').events.some(e=>e.text.includes('Le Chasseur t’a protégé')));
   assert.equal(game.players[2].alive,true);
 });
 
@@ -95,4 +98,95 @@ test('Le capitaine ne départage pas un scrutin sans voix',()=>{
   reach(game,'voteResult');
   assert.equal(game.lastVote.target,null);
   assert.equal(game.lastVote.tie,false);
+});
+
+test('La première attaque bloquée par le Garde empêche une seconde mort cette nuit',()=>{
+  const game=gameFor(['guard','wolf','villager','witch','assassin','villager']);
+  reach(game,'guard');act(game,0,'vote',2);
+  reach(game,'wolves');act(game,1,'vote',2);
+  reach(game,'assassin');act(game,4,'vote',2);
+  reach(game,'witch');
+  assert.equal(game.view('p3').wolfTarget,'p2');
+  assert.equal(game.view('p5').wolfTarget,null);
+  act(game,3,'save');
+  reach(game,'dawn');
+  assert.equal(game.players[2].alive,true);
+  assert.equal(game.view('p3').me.witchLife,false);
+});
+
+test('Faute de victime de meute, la Sorcière peut sauver celle du Grand méchant loup',()=>{
+  const game=gameFor(['big','witch','villager','villager','wolf']);
+  reach(game,'big');act(game,0,'vote',2);
+  reach(game,'witch');
+  assert.equal(game.view('p1').wolfTarget,'p2');
+  act(game,1,'save');
+  reach(game,'dawn');
+  assert.ok(game.players[2].alive);
+});
+
+test('Un Prêtre infecté peut rappeler le Loup blanc, jamais l’Ange encore neutre',()=>{
+  const game=gameFor(['priest','white','angel','wolf','villager','villager']);
+  game.players[0].wolfPack=true;
+  game.players[0].team='wolves';
+  game._kill([{id:'p1',reason:'assassin'},{id:'p2',reason:'assassin'}],game.now+1);
+  reach(game,'priest');
+  assert.deepEqual(game.view('p0').eligible,['p1']);
+  act(game,0,'vote',1);
+  assert.ok(game.view('p1').events.some(e=>e.kind==='revival'));
+  assert.ok(!game.view('p3').events.some(e=>e.kind==='revival'));
+  reach(game,'dawn');
+  assert.equal(game.view('p1').me.role,'villager');
+  assert.equal(game.view('p1').me.wolfPack,false);
+});
+
+test('Un otage ressuscité n’est plus sacrifié à la place du Pirate',()=>{
+  const game=gameFor(['pirate','priest','villager','wolf','villager','villager']);
+  reach(game,'pirate');act(game,0,'vote',2);
+  reach(game,'vote');act(game,4,'vote',2);
+  reach(game,'priest');act(game,1,'vote',2);
+  reach(game,'vote');act(game,4,'vote',0);
+  reach(game,'voteResult');
+  assert.ok(game.players[2].alive);
+  assert.ok(!game.players[0].alive);
+});
+
+test('Le dernier Pirate ayant choisi un otage est le seul qui puisse le sacrifier',()=>{
+  const game=gameFor(['pirate','pirate','villager','wolf','villager','villager']);
+  reach(game,'pirate');act(game,0,'vote',2);
+  game.tick(game.phaseEndsAt+1);act(game,1,'vote',2);
+  reach(game,'vote');act(game,3,'vote',0);
+  reach(game,'voteResult');
+  assert.ok(!game.players[0].alive);
+  assert.ok(game.players[2].alive);
+});
+
+test('Le Chasseur de vampires reste endormi quand le clan est absent',()=>{
+  const game=gameFor(['slayer','villager','wolf','villager']);
+  reach(game,'dawn');
+  assert.ok(!game.events.some(e=>e.text.includes('traque')));
+});
+
+test('Le Grand méchant loup ne récupère pas son bonus quand le Prêtre rappelle le seul loup mort',()=>{
+  const game=gameFor(['big','wolf','priest','villager','villager','villager']);
+  game.players[2].team='wolves';game.players[2].wolfPack=true;
+  reach(game,'vote');act(game,3,'vote',1);
+  reach(game,'priest');act(game,2,'vote',1);
+  reach(game,'dawn');
+  assert.equal(game.players[1].role,'villager');
+  reach(game,'wolves');
+  game.tick(game.phaseEndsAt+1);
+  assert.notEqual(game.phase,'big');
+});
+
+test('La potion consommée ne révèle jamais une seconde cible pendant la fermeture du tour',()=>{
+  const game=gameFor(['big','witch','villager','villager','wolf']);
+  reach(game,'wolves');act(game,0,'vote',2);
+  reach(game,'big');act(game,0,'vote',3);
+  reach(game,'witch');
+  assert.equal(game.view('p1').wolfTarget,'p2');
+  act(game,1,'save');
+  assert.equal(game.view('p1').wolfTarget,null);
+  assert.equal(game.view('p1').canAct,false);
+  reach(game,'dawn');
+  assert.ok(game.players[2].alive&&!game.players[3].alive);
 });

@@ -1,3 +1,4 @@
+import {waitingForShot,scenePlayers,departuresDue,publicReaction} from './presence.js';
 import {roleCard} from './cards.js';
 import {createPowers} from './powers.js';
 import {normalizeAppearance} from './appearance.js';
@@ -308,10 +309,10 @@ function drawWorld() {
   const game = state?.game;
   const size = game?.players?.length ?? (Math.min(20,Math.max(4,countRoles(draftConfig?.counts ?? state?.config?.counts) || 6)));
   const lobbyPlayers = state?.players ?? cast;
-  world.update({ players: game?.players ?? lobbyPlayers, playerCount: size, me: screen==='end'?null:game?.me?.id ?? null,
+  world.update({ players: scenePlayers(game) ?? lobbyPlayers, playerCount: size, me: screen==='end'?null:game?.me?.id ?? null,
     ...climate(),publicTalk:['day','lobby'].includes(state?.voiceChannel),
     dread:villageDread(game),lobby:screen==='lobby',
-    spectator:!!(screen==='game'&&game.me.alive===false&&state.config.freeSpectate&&!game.canAct&&!game.night),
+    spectator:!!(screen==='game'&&game.me.alive===false&&!waitingForShot(game,game.me.id)&&state.config.freeSpectate&&!game.canAct&&!game.night),
     ended:screen==='end',
     title:screen==='home', fixedSky, eveningSky:screen==='home'?landscapes[landscape].night:screen==='lobby'||eveningSky,
     skyElapsed:game && (['dawn','role'].includes(game.phase) || (game.phase==='voteResult' && eveningSky))
@@ -457,7 +458,7 @@ function updateChannels() {
   const allowed = channels.length > 0 && !state?.solo;
   $('message').disabled = !allowed;
   $('message').placeholder = allowed ? `Écrire · ${channels.find(c => c.id === selectedChannel)?.label ?? channels[0].label}` :
-    state?.game && !state.game.me?.alive ? 'Mode spectateur' : 'Discussion indisponible';
+    state?.game && !state.game.me?.alive && !waitingForShot(state.game,state.game.me.id) ? 'Mode spectateur' : 'Discussion indisponible';
   $('chat').lastElementChild.disabled = !allowed;
   show('message', allowed);
   $('chat').lastElementChild.hidden = !allowed;
@@ -469,10 +470,11 @@ function chatFeed() {
   const expanded = $('journal').classList.contains('open');
   const messages = [...(game?.events ?? []), ...(state.chat ?? [])].sort((a, b) => a.at - b.at);
   const feed = $('feed'), nearEnd = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 35;
-  let visible = expanded ? messages : messages.slice(-4);
+  const concise = expanded ? messages : messages.filter(m=>m.kind!=='phase' && (m.kind!=='system'||m.at>=game?.phaseStartedAt));
+  let visible = expanded ? messages : concise.slice(-2);
   if (!expanded && game?.phase === 'vote') {
     const latest = messages.findLast(message => message.speaker && message.at >= game.phaseStartedAt);
-    if (latest && !visible.includes(latest)) visible = [latest, ...messages.slice(-3)];
+    if (latest && !visible.includes(latest)) visible = [latest, ...concise.slice(-1)];
   }
   html('feed', visible.map(message => `<div class="${esc(message.kind ?? 'speech')}">
     ${message.label ? `<small>${esc(message.label)}</small>` : ''}${message.speaker ? `<b>${esc(message.name ?? player(message.speaker)?.name ?? 'Anonyme')} </b>` : ''}${esc(message.text)}</div>`).join(''));
@@ -510,7 +512,9 @@ function render(message) {
   show('graphics',!message);
   if(screen!==previous)document.body.classList.toggle('inVillage',screen==='lobby');
   show('villageBar',screen==='lobby'&&document.body.classList.contains('inVillage'));
-  const departed=screen==='game'&&!game.me.alive;
+  const waiting=waitingForShot(game,game?.me.id);
+  const departed=screen==='game'&&!game.me.alive&&!waiting;
+  document.body.classList.toggle('hunterTurn',waiting&&game.canAct);
   document.body.classList.toggle('departed',departed);
   sound.departed(departed);
   show('exit', !!message && screen !== 'end');
@@ -544,7 +548,8 @@ function render(message) {
       if (pendingStart) { pendingStart = false; send({ type: 'start', fast: draftConfig.fast }); }
     }
   }
-  const changed = !!game && (oldGame?.phase !== game.phase || oldGame?.phaseStartedAt !== game.phaseStartedAt);
+  const changed = !!game && (oldGame?.phase !== game.phase || oldGame?.phaseStartedAt !== game.phaseStartedAt ||
+    (game.phase==='hunter'&&oldGame?.pendingHunters?.[0]!==game.pendingHunters?.[0]));
   if (changed || (game && !viewConnected)) {
     drag = null;
     keyboardAim = false;
@@ -554,7 +559,8 @@ function render(message) {
     outgoingGaze.reset(world.gaze(),world.pitch?.()??0);
   }
   if(changed){
-    if (game.phase === 'role' && modal.open) modal.close();
+    if ((game.phase==='role' || (waiting && game.canAct)) && modal.open) modal.close();
+    if (waiting && game.canAct) log(false);
     selectedChoice = null;
     hovered = null;
     const deaths = ['dawn', 'voteResult'].includes(game.phase) ? game.lastDeaths ?? [] : [];
@@ -563,10 +569,12 @@ function render(message) {
   }
   // Animate only a transition witnessed locally, never replay an old death
   // when reconnecting or crossing from the lobby to a different match.
-  if(game&&oldGame&&message.matchId===previousMessage.matchId&&!prefersReduced){
-    for(const p of game.players)if(!p.alive&&oldGame.players.some(other=>other.id===p.id&&other.alive))world.strike(p.id);
-  }
+  const continuous=game && oldGame && viewConnected && message.matchId===previousMessage.matchId && !prefersReduced;
+  if (continuous) for (const id of departuresDue(oldGame,game)) world.strike(id);
   drawWorld();
+  if (changed || !continuous) world.react?.();
+  const reaction=continuous && publicReaction(oldGame,game);
+  if (reaction) world.react?.(reaction.kind,reaction.id);
   if (screen === 'lobby') lobby();
   if (screen === 'end') ending(game);
   if (screen === 'game') hud(game, changed);
@@ -601,29 +609,36 @@ function availableTargets(game) {
   return choice ? choice.eligible ?? game.eligible ?? [] : [];
 }
 function canPick(game) { return !!game?.canAct && !!activeChoice(game); }
+function updateTimer(game,now) {
+  const duration=Math.max(1,game.phaseEndsAt-game.phaseStartedAt);
+  const left=Math.max(0,Math.min(duration,game.phaseEndsAt-now));
+  const period=game.phase==='role'?'Distribution':(game.night?'Nuit ':'Jour ')+game.day;
+  const label=period+' · '+Math.ceil(left/1000)+' s';
+  if ($('day').textContent!==label) $('day').textContent=label;
+  $('meter').firstChild.style.transform='scaleX('+(left/duration)+')';
+}
 function hud(game, changed = false) {
   const { phase, me } = game;
   const awake = game.awake ?? game.canAct;
   asleep = phase === 'role' || (game.night && !awake);
   show('sleep', asleep && phase !== 'role');
   $('phaseTitle').textContent = game.phaseLabel ?? 'Le village attend';
-  $('day').textContent = (phase === 'role' ? 'Distribution' : game.night ? 'Nuit ' + game.day : 'Jour ' + game.day) + ' · ' + game.remaining + ' s';
+  updateTimer(game,state.now);
   const recentAlert = (game.events ?? []).findLast(event =>
     ['alert', 'warning'].includes(event.kind) && event.at >= game.phaseStartedAt);
   const danger = typeof game.alert === 'string' ? game.alert : recentAlert?.text ?? '';
   $('danger').textContent = danger;
   show('danger', !!danger);
-  const total = Math.max(1, game.phaseEndsAt - game.phaseStartedAt);
-  const remaining = Math.min(1, Math.max(0, (game.phaseEndsAt - state.now) / total));
-  $('meter').firstChild.style.transform = `scaleX(${remaining})`;
-  html('identity', roleIcon(me.role) + `<span><small>${!me.alive ? 'Spectateur' : me.isCaptain ? 'Capitaine' : 'Ton rôle'}</small>${esc(me.roleName)}</span>`);
+  html('identity', roleIcon(me.role) + `<span><small>${waitingForShot(game,me.id) ? (game.canAct?'À toi de jouer':'En attente') : !me.alive ? 'Spectateur' : me.isCaptain ? 'Capitaine' : 'Ton rôle'}</small>${esc(me.roleName)}</span>`);
   const count = countRoles(game.roleCounts ?? state.config?.counts);
   html('composition', `${icon('users')}<span>Composition · ${count}</span>`);
   // The initial deal is the only full-screen card. Keep the village visible
   // during results and use the existing action line for actionable information.
   const deal = phase === 'role';
   let prompt = game.canAct ? esc(game.hint ?? 'À toi de jouer.') : '';
-  if (!game.canAct && phase === 'seer' && game.seerResult) {
+  if (phase==='hunter' && !asleep) {
+    prompt=game.canAct?'Clique sur un joueur pour l’emporter avec toi.':nameOf(game.pendingHunters[0])+' choisit sa cible.';
+  } else if (!game.canAct && phase === 'seer' && game.seerResult) {
     const seen = game.seerResult;
     prompt = nameOf(seen.target) + ' · ' + esc(seen.roleName);
   } else if (!game.canAct && ['detective','slayer'].includes(phase) && me.alive) {
@@ -639,14 +654,15 @@ function hud(game, changed = false) {
     else if (phase === 'voteResult' && game.lastVote?.kind === 'captain') prompt = 'Capitaine · ' + nameOf(game.captain);
     else prompt = phase === 'dawn' ? 'Personne n’est mort cette nuit.' : 'Personne n’a été éliminé.';
   }
-  if (game.selected && game.canAct) prompt += ` · Ton choix : ${game.selected === me.id ? 'toi-même' : nameOf(game.selected)}.`;
+  if (game.selected && game.canAct && ['cupid','detective'].includes(phase)) prompt='Premier choix · '+nameOf(game.selected)+' · Reclique pour annuler.';
+  else if (game.selected && game.canAct) prompt += ` · Ton choix : ${game.selected === me.id ? 'toi-même' : nameOf(game.selected)}.`;
   const choice = activeChoice(game);
   if (choice?.type === 'poison') prompt = 'Potion de mort · Choisis la personne à empoisonner.';
   const targets = availableTargets(game);
   const powers = (game.canAct ? game.choices ?? [] : []).map(option => {
     if (option.type === 'vote' && choice?.type === 'vote') return '';
     const selected = option.needsTarget && selectedChoice === option.type;
-    return `<button class="chip ${selected ? 'selected' : ''} ${option.type === 'save' ? 'life' : option.type === 'poison' ? 'danger' : ''}" data-action="${esc(option.type)}" aria-pressed="${selected}">${esc(option.label)}</button>`;
+    return `<button class="chip ${selected ? 'selected' : ''} ${option.type === 'save' ? 'life' : option.type === 'poison' ? 'danger' : ''}" data-action="${esc(option.type)}" aria-pressed="${selected}">${selected && option.type==='poison'?'Annuler la visée':esc(option.label)}</button>`;
   }).join('');
   show('reveal', deal);
   html('reveal', deal ? roleCard(me.role,{deal:true}) : '');
@@ -668,7 +684,7 @@ function hud(game, changed = false) {
   if (portraits.length) requestAnimationFrame(updateScrollHints);
   else $('targetCount').textContent = '';
   updateControls();
-  html('labels', asleep ? '' : game.players.filter(person => person.alive && person.id !== me.id).map(person => `<button class="tag ${person.id === game.selected ? 'taken' : ''}" data-id="${esc(person.id)}" data-speaker="${esc(person.id)}" ${targets.includes(person.id) ? '' : 'disabled'} hidden>
+  html('labels', asleep ? '' : game.players.filter(person => (person.alive||waitingForShot(game,person.id)) && person.id !== me.id).map(person => `<button class="tag ${person.id === game.selected ? 'taken' : ''}" data-id="${esc(person.id)}" data-speaker="${esc(person.id)}" ${targets.includes(person.id) ? '' : 'disabled'} hidden>
     ${person.votes ? `<small>${person.votes} vote${person.votes > 1 ? 's' : ''} · ${Math.round(person.votes / Math.max(1, maxVotes) * 100)} %</small>` : ''}<b>${person.isCaptain ? icon('crown') : ''}${(game.wolfMates ?? []).includes(person.id) ? icon('wolf') : ''}${esc(person.name)}</b></button>`).join(''));
   if (changed) position();
 }
@@ -737,9 +753,10 @@ $('power').onclick = event => {
   const choice = state.game.choices?.find(option => option.type === type);
   if (!choice) return;
   if (choice.needsTarget) {
-    selectedChoice = type;
+    selectedChoice = type==='poison' && selectedChoice===type ? null : type;
+    if(!selectedChoice){unlockView();aim(null);}
     hud(state.game);
-    if (canLock()) lockView();
+    if (selectedChoice && canLock()) lockView();
   }
   else action(type);
 };
@@ -863,7 +880,7 @@ canvas.onpointermove = event => {
     if (drag.distance > 5) world.turn(-dx * .005, -dy * .005);
     drag.x = event.clientX; drag.y = event.clientY;
     aim(null);
-  } else if (canPick(state.game) && !canLock()) {
+  } else if (canPick(state.game) && (!canLock() || state.game.phase==='hunter')) {
     const id = world.hit(event.clientX, event.clientY);
     aim(availableTargets(state.game).includes(id) ? id : null);
     canvas.style.cursor = hovered ? 'pointer' : 'grab';
@@ -872,8 +889,10 @@ canvas.onpointermove = event => {
 canvas.onpointerup = event => {
   if (!drag || event.pointerId !== drag.pointerId) return;
   if (drag.distance <= 5 && screen === 'game' && !locked()) {
-    if (event.pointerType === 'mouse' && canLock()) lockView();
-    else pick(world.hit(event.clientX, event.clientY));
+    const target=world.hit(event.clientX,event.clientY);
+    if (state.game.phase==='hunter' && availableTargets(state.game).includes(target)) pick(target);
+    else if (event.pointerType === 'mouse' && canLock()) lockView();
+    else pick(target);
   }
   drag = null;
 };
@@ -907,6 +926,7 @@ let weatherTime=-Infinity,lastFrame = performance.now();
 function frame(time) {
   if(time-weatherTime>80){
     weatherTime=time;
+    if (screen==='game') updateTimer(state.game,Date.now()+offset);
     const active=screen==='game'&&state.game.phase!=='role';
     sound.updateWeatherAudio({...climate(),...(!active?{weather:'clear'}:{}),now:Date.now()+offset});
   }

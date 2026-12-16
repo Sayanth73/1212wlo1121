@@ -94,3 +94,78 @@
 .villageName{pointer-events:none;font-size:21px}
 .villageName.winner b{color:#ffe1a2;background:#173e34eb}
 @media(max-width:760px){.villageName{font-size:17px}}
+
+/* En partie, les commandes partagent une seule traverse. */
+[data-screen=game] {
+  --wood:linear-gradient(#52392be8,#291d19f2);
+  --carving:inset 0 2px #d6a26570,inset 0 -2px #130f0d88,0 2px #110c0a55;
+  --sand:#ffda90;
+}
+[data-screen=game] :is(#toolbar,#identity,#composition,#journal:not(.open) #log) {
+  background:var(--wood);border:2px solid #201713;box-shadow:var(--carving);
+}
+[data-screen=game] #toolbar {gap:0}
+[data-screen=game] #toolbar button {
+  width:38px;height:38px;font-size:15px;border:0;background:none;box-shadow:none;
+  transform:none;filter:none;
+}
+[data-screen=game] #toolbar button:is(:hover,:focus-visible) {background:#ffdf9524}
+[data-screen=game] #toolbar button:active {background:#140b0970}
+[data-screen=game] #toolbar button:focus-visible {outline-offset:-3px}
+[data-screen=game] #toolbar #exit {border-left:1px solid #f3ce8944;color:#ffb58d}
+[data-screen=game] #phase {left:50%;max-width:min(44%,100vw - 600px)}
+[data-screen=game] #composition {top:calc(var(--pad) + 70px)}
+[data-screen=game] #identity small {color:#e7d7bf}
+[data-screen=game] #day {
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  color:var(--sand);font:900 14px/1.3 Nunito,sans-serif;
+  font-variant-numeric:tabular-nums;text-transform:none;letter-spacing:.025em;
+  paint-order:stroke fill;-webkit-text-stroke:3px #211710;
+}
+[data-screen=game] #day::before {
+  content:"";width:10px;height:14px;background:currentColor;filter:drop-shadow(0 1px 1px #160f09);
+  clip-path:polygon(0 0,100% 0,100% 14%,88% 14%,88% 29%,61% 50%,88% 71%,88% 86%,100% 86%,100% 100%,0 100%,0 86%,12% 86%,12% 71%,39% 50%,12% 29%,12% 14%,0 14%);
+}
+[data-screen=game] #phaseTitle {
+  font-size:clamp(29px,3.2vw,48px);margin:1px 0 6px;-webkit-text-stroke-color:#231812;
+}
+[data-screen=game] #meter {height:7px;background:#39271b;border-color:#211710}
+[data-screen=game] #meter i {background:var(--sand)}
+[data-screen=game].hunterTurn #phase {--sand:#ffac77}
+[data-screen=game] .tag {font-size:clamp(19px,1.65vw,23px);gap:0}
+[data-screen=game] .tag:not(.taken,.speaking) b {
+  background:none;paint-order:stroke fill;-webkit-text-stroke:3px #171618;
+  text-shadow:0 2px 2px #0b0909;
+}
+[data-screen=game] .tag small {font-size:18px;background:#211711d9;padding:1px 6px 2px}
+[data-screen=game] .tag.taken b {background:var(--sand)}
+[data-screen=game] .tag.speaking:not(.taken) b {color:#deffce;background:#223e31ed}
+[data-screen=game] #journal:not(.open) #feed div {
+  background:linear-gradient(90deg,#161514e8,#161514a8);
+  font-size:13px;padding:4px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+[data-screen=game] #journal:not(.open) #feed .alert {background:#552d24f2}
+[data-screen=game] #journal:not(.open) #feed :is(.phase,.system) {color:#ffe1a7}
+
+@media(max-width:1000px){
+  [data-screen=game] #toolbar button {width:34px;height:35px}
+  [data-screen=game] #phase {left:46%;max-width:39%}
+  [data-screen=game] #composition {top:calc(var(--pad) + 55px)}
+  [data-screen=game] #journal:not(.open) #log {top:calc(var(--pad) + 94px);bottom:auto}
+}
+@media(max-width:780px){
+  [data-screen=game] #phase {top:58px;left:50%;max-width:65%}
+  [data-screen=game] #danger {top:124px}
+  [data-screen=game] #identity .roleIcon {width:35px;height:35px}
+  [data-screen=game] #composition {top:10px;left:54px;width:37px;height:39px;padding:0}
+  [data-screen=game] #composition span {display:none}
+  [data-screen=game] #composition .icon {width:19px;height:19px}
+  [data-screen=game] #journal:not(.open) #log {top:58px;left:10px}
+  [data-screen=game] #day {font-size:13px}
+}
+@media(max-width:360px){
+  [data-screen=game] #toolbar button {width:31px}
+}
+@media(max-height:500px){
+  [data-screen=game] #phaseTitle {font-size:23px}
+}

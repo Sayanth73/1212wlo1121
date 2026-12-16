@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 
-// Dense scenery lives beyond the voting ring. Three batches keep its cost
+import {byTrail, deadTrees} from './trails.js';
+import {forestEffects} from './forestEffects.js';
+
+// Dense scenery lives beyond the voting ring. Instanced batches keep its cost
 // essentially constant when the room grows from four to twenty players.
 export function buildForest({scene,houseAngles=[]}) {
   const cube=new THREE.BoxGeometry(1,1,1);
@@ -83,7 +86,7 @@ export function buildForest({scene,houseAngles=[]}) {
   }
   // The monumental oaks frame the plaza but sit well clear of the council and cottages.
   const oaks=[[-13,-9,1.26],[-10,-18,1.27],[3,-21,1.02],[17,-15,1.25],[19,1,1.16],[16,15,1.3],[0,21,1.18],[-16,7,1.25],[-22,-21,1.4],[-10,-32,1.42],[13,-29,1.36],[-31,-26,1.5],[32,-27,1.28],[-34,8,1.24],[34,12,1.45],[-30,31,1.32],[29,34,1.26]];
-  oaks.forEach(([x,z,s],i)=>{if(!nearHouse(x,z,5.4))oak(x,z,s,i);});
+  oaks.forEach(([x,z,s],i)=>{if(!nearHouse(x,z,5.4) && !byTrail(x,z,3.3))oak(x,z,s,i);});
   // Slim silver birches grow in pairs in the spaces between cottages.
   function birch(x,z,s){
     barkParts.push(point(x,3.15*s-.07,z,.34*s,6.3*s+.14,.34*s,2));
@@ -101,7 +104,7 @@ export function buildForest({scene,houseAngles=[]}) {
     const a=i*2.399963,r=17+random()*10;
     for(let j=0;j<2;j++){
       const x=Math.sin(a)*r+Math.cos(a)*j*1.65,z=Math.cos(a)*r-Math.sin(a)*j*1.65;
-      if(!nearHouse(x,z,6) && !oaks.some(([ox,oz])=>Math.hypot(x-ox,z-oz)<3.7))
+      if(!nearHouse(x,z,6) && !byTrail(x,z) && !oaks.some(([ox,oz])=>Math.hypot(x-ox,z-oz)<3.7))
         birch(x,z,.83+random()*.42-j*.18);
     }
   }
@@ -109,7 +112,7 @@ export function buildForest({scene,houseAngles=[]}) {
   for(let i=0;i<132;i++){
     const a=i*2.3999632,r=24.6+(i*29%24)*.93;
     const x=Math.sin(a)*r,z=Math.cos(a)*r;
-    if(nearHouse(x,z,7.3))continue;
+    if(nearHouse(x,z,7.3) || byTrail(x,z,4.5))continue;
     fir(x,z,.88+(r-24)*.038+random()*.57,i);
   }
   // Distant blue-green silhouettes use only four solid steps per tree.
@@ -125,11 +128,13 @@ export function buildForest({scene,houseAngles=[]}) {
   for(let i=0;i<116;i++){
     const a=i*2.399963,r=23+(i*17%24)*.55;
     const x=Math.sin(a)*r,z=Math.cos(a)*r;
-    if(nearHouse(x,z,5.5))continue;
+    if(nearHouse(x,z,5.5) || byTrail(x,z,2.5))continue;
     floorParts.push(point(x,-.09+variation(.025),z,2+random()*2,.10,1.6+random(),3+i%2,a));
     floorParts.push(point(x,.18,z,.75+random()*.75,.65+random()*.5,.7+random()*.7,i%3));
   }
 
+  deadTrees(barkParts,point);
+  const effects=forestEffects(scene);
   const dummy=new THREE.Object3D();
   function batch(parts,material,cast){
     const mesh=new THREE.InstancedMesh(cube,material,parts.length);
@@ -194,11 +199,15 @@ export function buildForest({scene,houseAngles=[]}) {
       if (uVillage > .5 && root.y > 4. && distance(cameraPosition.xz,root.xz)<10.)
         gl_Position=vec4(2.,2.,2.,1.);`);
   };
-  function update(t,dark,motion=1,wind=.5,lobby=false){
+  function update(t,dark,motion=1,wind=.5,lobby=false,dread=0){
+    effects.update(t,dark,motion,dread);
+    leaves.color.setRGB(1-.28*dread,1-.62*dread,1-.44*dread);
+    undergrowth.color.copy(leaves.color);
+    bark.color.setScalar(1-.32*dread);
     village.value=lobby?1:0;
     leaves.emissive.setRGB(.002*dark,.013*dark,.033*dark);
     bark.emissive.setRGB(.002*dark,.006*dark,.014*dark);
     clock.value=t;movement.value=motion;strength.value=wind;
   }
-  return {setMap,update,drawCalls:3,instanceCount:barkParts.length+leafParts.length+floorParts.length};
+  return {setMap,update,get drawCalls(){return 3+effects.drawCalls;},instanceCount:barkParts.length+leafParts.length+floorParts.length};
 }

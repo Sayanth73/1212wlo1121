@@ -83,10 +83,12 @@ export function buildRadiance({scene,houseAngles}){
       previousDread = dread;
       const hue = geometry.attributes.hue;
       for (let i = 0; i < windows.length; i++) {
-        const strength = .52 * windowLight(i, dread);
+        const light = windowLight(i, dread);
         // Only the three facade windows fade. Porch lanterns stay lit.
-        for (let j = windows[i]; j < windows[i] + 3; j++)
+        for (let j = windows[i]; j < windows[i] + 3; j++) {
+          const strength = (j === windows[i] + 2 ? .52 : .20) * light;
           hue.setXYZ(j, strength, .42 * strength, .09 * strength);
+        }
       }
       hue.needsUpdate = true;
     }

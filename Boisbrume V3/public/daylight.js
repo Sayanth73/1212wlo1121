@@ -3,6 +3,7 @@
 export function evening(game, previous = false) {
   if (!game) return false;
   if (game.night || game.phase === 'role') return true;
+  if (game.phase==='hunter' && game.pendingHunters?.length) return false;
   if (['hunter','succession','ended'].includes(game.phase)) return previous;
   if (game.phase === 'voteResult') {
     if (game.lastDeaths?.some(death => death.reason === 'hunter')) return previous;

@@ -109,14 +109,15 @@ test('Voyante et Détective conservent leurs résultats privés', () => {
   assert.equal(game.players[4].team, 'village', 'Ange neutre de type, village de victoire');
 });
 
-test('Deux Corbeaux cumulent quatre voix publiques contre leur cible', () => {
+test('Deux Corbeaux sur une même cible ne donnent que deux voix publiques', () => {
   const game = make(['raven', 'raven', 'wolf', 'villager', 'seer', 'hunter']);
   reach(game, 'raven');
   act(game, 'p0', 'vote', 'p3');
   step(game);
   act(game, 'p1', 'vote', 'p3');
   reach(game, 'vote');
-  assert.equal(game.view('p4').players.find(p => p.id === 'p3').votes, 4);
+  assert.equal(game.view('p4').players.find(p => p.id === 'p3').votes, 2);
+  assert.equal(game.view('p4').events.filter(e=>e.text.includes('reçoit deux voix')).length,1);
   assert.equal(game.view('p4').roleCounts.raven, 2);
 });
 
@@ -247,11 +248,11 @@ test('Faucheur éliminé par vote emporte ses deux voisins, Chasseur garde sa ri
   const game = make(['reaper', 'wolf', 'villager', 'seer', 'hunter']);
   reach(game, 'vote');
   for (const id of ['p1', 'p2', 'p3', 'p4']) act(game, id, 'vote', 'p0');
-  reach(game, 'voteResult');
+  step(game);
   assert.equal(game.players[0].alive, false);
   assert.equal(game.players[1].alive, false);
   assert.equal(game.players[4].alive, false);
-  reach(game, 'hunter');
+  assert.equal(game.phase, 'hunter');
   assert.equal(game.view('p4').canAct, true);
 });
 
@@ -286,14 +287,15 @@ test('Loup blanc agit une nuit sur deux et peut éliminer un membre de la meute'
   assert.equal(game.players[0].team, 'solo');
 });
 
-test('Bouffon gagne personnellement au vote et se venge la nuit suivante', () => {
+test('Le Bouffon gagne à l’ouverture de sa revanche la nuit suivante', () => {
   const game = make(['jester', 'wolf', 'villager', 'seer', 'hunter']);
   reach(game, 'vote');
   for (const id of ['p1', 'p2', 'p3', 'p4']) act(game, id, 'vote', 'p0');
   reach(game, 'voteResult');
   assert.equal(game.players[0].alive, false);
-  assert.ok(game.specialWinners.has('p0'));
+  assert.ok(!game.specialWinners.has('p0'));
   reach(game, 'jester');
+  assert.ok(game.specialWinners.has('p0'));
   assert.equal(game.view('p0').canAct, true);
   act(game, 'p0', 'vote', 'p2');
   reach(game, 'dawn');

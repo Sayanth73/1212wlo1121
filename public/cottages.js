@@ -14,6 +14,9 @@ const colors = {
   foliage: 0x3d6845, foliageLight: 0x5f8d55,
   flower: 0xffdfb6, berries: 0xc46e4f, cloth: 0x7d4e48,
   snow: 0xf4f0e3,
+  amber: 0xffae51, honey: 0xffc76e, beam: 0x9a4423, oak: 0x6d3020,
+  curtain: 0xb64027, velvet: 0x792632, teal: 0x36555a, clay: 0xcc5927,
+  embers: 0xff7015, flame: 0xffed94, soot: 0x391c22,
 };
 const palettes = {
   bois: {},
@@ -67,7 +70,7 @@ export function buildCottages({scene, houseAngles}) {
       rotation.setFromAxisAngle(zAxis, turn);
       scale.set(w, h, d);
       localMatrix.compose(position, rotation, scale);
-      parts[shade === 'glass' ? 'panes' : group].push({
+      parts[group].push({
         matrix: worldMatrix.clone().multiply(localMatrix), shade, index,
       });
     };
@@ -93,8 +96,8 @@ export function buildCottages({scene, houseAngles}) {
     }
     // True diagonal half-timbering is built with small rotated beams.
     for (const side of [-1, 1]) {
-      box('timber', side * (width / 2 - .47), 3.06, front - .18,
-        .16, 1.35, .18, side * .53);
+      box('timber', side * (width / 2 - .47), 3.43, front - .18,
+        .16, .84, .18, side * .72);
       box('timber', side * (width / 2 - .47), 1.48, -front + .18,
         .16, 1.03, .18, side * -.53);
       // Corner blocks and side-wall braces make the house readable in profile.
@@ -129,8 +132,42 @@ export function buildCottages({scene, houseAngles}) {
     // Two bright windows, small panes and heavy sills remain visible at night.
     for (const side of [-1, 1]) {
       const wx = side * width * .34;
-      box('timber', wx, 2.51, front - .25, .98, 1.15, .22);
-      box('glass', wx, 2.53, front - .39, .70, .85, .07, 0, 'lantern');
+      // The jambs enclose a shallow room. Each prop shares the pane batch
+      // and darkens with the house, without a light or texture per window.
+      for (const edge of [-1, 1]) {
+        trim(wx + edge * .42, 2.53, front - .23, .14, 1.15, .46);
+        trim(wx, 2.53 + edge * .5, front - .23, .70, .15, .46);
+      }
+      const room = (shade, x, y, z, w, h, d) =>
+        box(shade, wx + x * side, 2.53 + y, front - z, w, h, d, 0, 'panes');
+      const hearth = side === (index % 2 ? 1 : -1);
+      room(hearth ? 'amber' : 'honey', 0, 0, .025, .70, .85, .04);
+      room('beam', 0, .37, .08, .70, .09, .065);
+      room('oak', 0, -.36, .13, .70, .13, .17);
+      if (hearth) {
+        room('beam', .06, -.14, .10, .48, .33, .10);
+        room('soot', .06, -.165, .16, .35, .26, .04);
+        room('oak', .06, .035, .14, .55, .06, .15);
+        room('embers', .06, -.24, .195, .30, .11, .05);
+        room('flame', .12, -.17, .21, .08, .20, .05);
+        room('flame', .025, -.205, .21, .075, .13, .05);
+        room('clay', -.13, .13, .11, .09, .13, .08);
+      } else {
+        room('oak', 0, -.19, .17, .70, .075, .16);
+        room('beam', -.17, -.065, .16, .07, .175, .07);
+        room('flame', -.17, .08, .16, .05, .10, .05);
+        room('clay', .16, -.08, .15, .15, .14, .12);
+        room('oak', .16, .025, .15, .08, .07, .07);
+        room('oak', .15, .17, .095, .40, .05, .095);
+        for (let j = 0; j < 3; j++)
+          room(['velvet','teal','clay'][j], .085 + j * .064, .25, .09, .055, .11, .08);
+      }
+      const fabric = ['curtain', 'velvet', 'teal'][index % 3];
+      for (const edge of [-1, 1]) {
+        room(fabric, edge * .32, 0, .34, .06, .85, .065);
+        room(fabric, edge * .27, .26, .34, .045, .33, .055);
+        room('honey', edge * .31, -.04, .345, .08, .04, .08);
+      }
       box('timber', wx, 2.53, front - .48, .065, .91, .055);
       box('timber', wx, 2.53, front - .49, .77, .06, .055);
       // Hinged shutters frame each pane without covering the lamp halo.
@@ -153,7 +190,7 @@ export function buildCottages({scene, houseAngles}) {
           2.09 + flower % 2 * .08, front - .66, .12, .14, .13);
       }
       box('timber', wx, 2.43, -front + .23, .91, 1.10, .18);
-      box('glass', wx, 2.46, -front + .35, .65, .79, .06, 0, 'lantern');
+      box('glass', wx, 2.46, -front + .35, .65, .79, .06, 0, 'panes');
     }
 
     // A graded shingle roof gives each silhouette a distinct gable.
@@ -187,7 +224,7 @@ export function buildCottages({scene, houseAngles}) {
 
     // Carved gable, miniature upper room and individual chimney location.
     box('timber', 0, 5.18, front - .56, .70, .83, .14);
-    box('glass', 0, 5.18, front - .65, .40, .47, .06, 0, 'lantern');
+    box('glass', 0, 5.18, front - .65, .40, .47, .06, 0, 'panes');
     box('timberLight', 0, 4.67, front - .63, 1.49, .14, .22);
     for (const side of [-1, 1]) box('timberHighlight', side * .54,
       5.30, front - .60, .16, 1.32, .16, side * -.63);
@@ -269,7 +306,7 @@ export function buildCottages({scene, houseAngles}) {
     meshes[key] = mesh;
   }
 
-  // Clip three solid blocks to the glass, behind the wooden mullions.
+  // The walker passes behind the curtains and in front of the furniture.
   const walker = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({color: 0x3a2730}), 3);
   walker.visible = walker.frustumCulled = false;
   walker.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -295,7 +332,7 @@ export function buildCottages({scene, houseAngles}) {
       if (right <= left) continue;
       const low = bottom === 2.105 ? bottom : bottom + bob;
       localMatrix.makeScale(right - left, top + bob - low, .016);
-      localMatrix.setPosition(wx + (left + right) / 2, (low + top + bob) / 2, -2.685);
+      localMatrix.setPosition(wx + (left + right) / 2, (low + top + bob) / 2, -2.535);
       walker.setMatrixAt(count++, localMatrix.premultiply(matrix));
     }
     walker.count = count;
@@ -303,7 +340,13 @@ export function buildCottages({scene, houseAngles}) {
     walker.instanceMatrix.needsUpdate = true;
   }
 
-  const unlit = color(0x242634), daylight = color(colors.glass), night = color(0xffcc78).multiplyScalar(1.85);
+  const unlit = color(0x202335);
+  const interiors = parts.panes.map(({shade, index}) => {
+    const lit = color(colors[shade]);
+    const cold = unlit.clone().multiplyScalar(.32 + .68 * lit.r);
+    return {index, lit, cold};
+  });
+  const lights = new Float32Array(houseAngles.length);
   const pane = new THREE.Color(), glow = new THREE.Color();
   let previousDread, previousLamps;
   let activeMap;
@@ -332,10 +375,11 @@ export function buildCottages({scene, houseAngles}) {
     previousDread = dread;
     previousLamps = t;
     litMaterial.emissiveIntensity = .34 + t * 1.46;
-    glow.lerpColors(daylight, night, t);
+    for (let i = 0; i < lights.length; i++) lights[i] = windowLight(i, dread);
     for (let i = 0; i < parts.panes.length; i++) {
-      const light = windowLight(parts.panes[i].index, dread);
-      meshes.panes.setColorAt(i, pane.lerpColors(unlit, glow, light));
+      const {index, lit, cold} = interiors[i];
+      glow.copy(lit).multiplyScalar(1 + .85 * t);
+      meshes.panes.setColorAt(i, pane.lerpColors(cold, glow, lights[index]));
     }
     if (meshes.panes) meshes.panes.instanceColor.needsUpdate = true;
   }

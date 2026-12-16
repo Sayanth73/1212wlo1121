@@ -93,3 +93,18 @@ test('Les vampires ont leur propre canal, son accès suit les conversions et les
   resetMessages(room);
   assert.equal(read(5).chat.length,0);
 });
+
+test('Les défunts ne soufflent pas de réponse au Chasseur avant sa décision',()=>{
+  const {room,read,players,members}=makeRoom();
+  room.game.phase='hunter';
+  players[7].alive=false;
+  players[7].role='hunter';
+  room.game.pendingHunters=[players[7].id];
+  assert.deepEqual(read(7).channels,[]);
+  assert.equal(read(7).voiceChannel,null);
+  assert.equal(post(room,members[4],{channel:'dead',text:'Secret'}),null);
+  assert.equal(read(7).chat.length,0);
+  room.game.pendingHunters=[];
+  assert.equal(read(7).voiceChannel,'dead');
+  assert.equal(read(7).chat.length,0);
+});

@@ -1,12 +1,14 @@
-# Boisbrume V3 · Le village et les regards
+# Boisbrume V3 · Le village et le Chasseur
 
 Jeu de déduction sociale en français pour **4 à 20 amis**. Chaque personne joue dans son navigateur sur ordinateur ou téléphone. Seul l’hôte lance le serveur. Les règles, les cartes, les sons et les personnages sont intégrés au jeu.
 
-[Voir le nouveau salon](apercus/village-v3.jpg) · [Ouvrir le livre en image](apercus/livre-v3.jpg) · [Historique de la bêta 1](V3.md)
+[Télécharger la version Mac](Boisbrume%20V3%20-%20Chasseur%20et%20village%20-%20Mac.zip) · [Consulter les 29 rôles](AUDIT-ROLES-V3.md) · [Voir le salon](apercus/place-v3.jpg) · [Ouvrir le livre en image](apercus/livre-v3.jpg) · [Historique de la bêta 1](V3.md)
 
 ## Autour du feu
 
-Crée un salon et clique sur **Inviter** pour copier le lien. Quand un ami rejoint le village, il monte sur son socle. Chacun peut ouvrir **Mon personnage** pour choisir sa silhouette et sa tenue. Le bouton **Je suis prêt** ajoute une coche près du nom. Ce signal reste facultatif, l’hôte garde la main sur le départ.
+Crée un salon et clique sur **Inviter** pour copier le lien. Quand un ami rejoint le village, il monte sur son socle. Chacun peut ouvrir **Mon personnage** pour choisir sa silhouette et sa tenue. Le bouton **Je suis prêt** allume une lanterne au pied du personnage et ajoute une coche près du nom. Ce signal reste facultatif, l’hôte garde la main sur le départ.
+
+Dans le salon 3D, glisse pour faire le tour du feu. Utilise la molette ou pince avec deux doigts pour zoomer. Clique sur un ami pour le voir de près. Au clavier, utilise les flèches, **+**, **−**, **P** pour parcourir les joueurs et **R** pour revenir à la vue d’ensemble.
 
 Dans le **Livre du village**, l’hôte choisit les rôles et les options. Ajouter une place à une composition personnalisée ajoute un villageois. Pour enlever une place lorsqu’il ne reste que des rôles spéciaux, retire directement le rôle de ton choix.
 
@@ -83,7 +85,7 @@ Les sièges sont mélangés au lancement ou distribués dans l’ordre d’arriv
 - **Ordinateur.** Clique dans le décor ou sur **Activer la visée**. Ce premier clic ne vote pas. Déplace la souris sans maintenir de bouton. Quand la croix devient dorée, vérifie le nom et clique pour choisir. **Échap** rend le pointeur pour les menus et les pouvoirs. **R** recentre la vue. Si le navigateur refuse de capturer la souris, sa position dans la fenêtre dirige la caméra. Ramène-la au centre pour regarder devant toi.
 - **Se choisir.** Regarde tes pieds et clique quand **Moi** apparaît. Chaque pouvoir conserve ses restrictions. Un loup peut voter contre lui-même ou un autre loup. Si la meute le désigne, la Sorcière peut utiliser sa potion de vie sans découvrir son rôle.
 - **Écran tactile.** Fais glisser pour regarder, puis touche un personnage ou un portrait. Le bandeau peut défiler. Il reste également disponible sur ordinateur pour les défunts que le Prêtre peut ressusciter.
-- **Modifier un vote.** Clique sur une autre cible pour déplacer ta voix ou sur la même pour annuler. Les choix individuels peuvent être définitifs. Pour un pouvoir à deux cibles, vise les deux personnes successivement. Pour empoisonner, choisis d’abord **Potion de mort**.
+- **Modifier un vote.** Clique sur une autre cible pour déplacer ta voix ou sur la même pour annuler. Les choix individuels peuvent être définitifs. Avec Cupidon ou le Détective, reclique sur ta première cible pour l’effacer. Avec le Pyromane, **Annuler le premier choix** permet de recommencer. Pour empoisonner, choisis d’abord **Potion de mort**. Tu peux annuler la visée avant le clic.
 - Le premier scrutin de jour désigne le capitaine. Vient ensuite le vote d’élimination. En cas d’égalité, le capitaine départage les suspects. À sa mort, il choisit son successeur. La nuit, la meute tire au sort parmi les non-loups à égalité en tête. Si seuls des loups sont à égalité en tête, la meute ne fait aucune victime.
 - En rythme normal, le débat peut durer trois minutes. Une fois tous les suffrages exprimés, le temps restant est limité à vingt secondes de jour et dix secondes pour la meute ou les vampires. Le mode rapide raccourcit les tours.
 - L’emblème personnel ouvre ta fiche privée. **Composition** montre les rôles en vie selon les informations publiques. Les conversions secrètes ne révèlent pas le rôle d’origine au reste du salon. La partie continue quand tu consultes un panneau.
@@ -110,7 +112,15 @@ Ouvre le **casque** pour sélectionner le microphone, régler le volume de chaqu
 
 Le micro nécessite localhost ou HTTPS sur chaque appareil. L’adresse réseau en HTTP permet de jouer et d’écrire. Le jeu utilise WebRTC en direct pour les petits groupes locaux et un relais intégré pour Internet, les grands groupes, les voix masquées et les parties avec Cupidon. L’hôte peut aussi forcer ce relais au salon. Le son relayé traverse le serveur de l’hôte et, le cas échéant, le fournisseur du tunnel. Le jeu ne l’enregistre pas et cette transmission ne fournit pas de chiffrement de bout en bout entre les joueurs.
 
-## Pouvoirs et interactions de la V2.2
+## La riposte du Chasseur
+
+Si tu es le Chasseur, tu as **15 secondes** dès que ta mort est confirmée, même en solo. Clique directement sur le personnage ou son nom, ou utilise la visée. Le premier choix valide est définitif. Si tu laisses le temps s’écouler, personne ne t’accompagne. Ton personnage reste debout jusque-là et personne dans le canal des morts ne peut influencer ta décision.
+
+Les Chasseurs éliminés ensemble jouent à tour de rôle avant la succession du capitaine ou l’annonce de la victoire. Une attaque encore annulable par la Sorcière ne déclenche aucune riposte. Un forfait direct n’en accorde pas non plus.
+
+[Voir les règles et les différences avec le plugin, rôle par rôle](AUDIT-ROLES-V3.md)
+
+## Pouvoirs et interactions
 
 - Deux Assassins peuvent s’éliminer. La meute et le Grand Méchant Loup échouent contre eux.
 - L’immunité du Chaperon rouge avec un Chasseur vivant s’applique avant la protection du Garde.
@@ -138,6 +148,7 @@ npm run test:reprise
 npm run test:mesures
 npm run test:amis
 npm run test:graphismes
+npm run test:chasseur
 npm run test:voix
 DIRECT=1 npm run test:voix
 npm run test:visee

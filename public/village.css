@@ -188,3 +188,23 @@
   [data-screen=lobby] #toolbar button {width:31px}
   [data-screen=lobby] #toolbar #full {display:none}
 }
+
+/* Caméra de la place */
+[data-screen=lobby].inVillage #world {cursor:grab!important}
+[data-screen=lobby].inVillage #world:active {cursor:grabbing!important}
+[data-screen=lobby].inVillage .villageName {
+  pointer-events:auto;touch-action:none;cursor:pointer;user-select:none;
+}
+[data-screen=lobby].inVillage .villageName:hover b {color:#ffd585}
+#villageOverview,#villageCameraHint {
+  position:absolute;left:14px;top:calc(var(--rim) + 46px);
+  background:#091c25dc;color:#fff4d4;padding:7px 10px;font-size:13px;
+}
+#villageOverview {min-height:38px;border:1px solid #bea372;font:400 20px Jersey,sans-serif}
+#villageOverview:hover {background:#284f50}
+@media(max-width:760px),(max-height:540px) {
+  #villageCameraHint {display:none}
+}
+@media(max-width:620px) {
+  #villageOverview {top:calc(var(--rim) + 92px)}
+}

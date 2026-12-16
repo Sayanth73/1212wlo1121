@@ -115,7 +115,7 @@ test('Un vote nocturne change et s’annule, visible uniquement à la meute', ()
   assert.equal(game.view('p2').wolfTarget, null);
 });
 
-test('L’auto-vote est propre à la meute, les autres pouvoirs gardent leurs limites', () => {
+test('La meute, le Garde et la Sorcière peuvent se cibler, la Voyante en est exclue', () => {
   const game = setup(['wolf', 'seer', 'witch', 'guard', 'white']);
   until(game, 'guard');
   assert.ok(game.view('p3').eligible.includes('p3'), 'Le Garde peut se protéger');
@@ -124,5 +124,8 @@ test('L’auto-vote est propre à la meute, les autres pouvoirs gardent leurs li
   until(game, 'wolves');
   assert.equal(game.view('p0').eligible.includes('p0'), true);
   until(game, 'witch');
-  assert.equal(game.view('p2').choices.find(c => c.type === 'poison').eligible.includes('p2'), false);
+  assert.equal(game.view('p2').choices.find(c => c.type === 'poison').eligible.includes('p2'), true);
+  assert.equal(game.act('p2',{type:'poison',target:'p2'},game.phaseStartedAt+10),null);
+  until(game,'dawn');
+  assert.equal(game.players[2].alive,false);
 });

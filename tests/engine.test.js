@@ -226,10 +226,10 @@ test('Wolves win only after every village player dies', () => {
   phase(ctx, 'vote');
   assert.equal(ctx.game.view('b').winner, null);
   for (const id of ['b', 'c', 'e']) vote(ctx, id, 'e');
-  phase(ctx, 'voteResult');
   advance(ctx);
   assert.equal(ctx.game.phase, 'hunter');
-  assert.equal(ctx.game.act('e', { type: 'pass' }, ctx.time), null);
+  assert.ok(ctx.game.act('e', { type: 'pass' }, ctx.time));
+  advance(ctx);
   assert.equal(ctx.game.phase, 'ended');
   assert.equal(ctx.game.view('b').winner, 'wolves');
 });

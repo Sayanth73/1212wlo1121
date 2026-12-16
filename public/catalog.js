@@ -2,10 +2,10 @@
 export const roles = {
   villager:['Villageois','Écoute les témoignages, repère les contradictions et vote avec le village pour démasquer ses ennemis.'],
   seer:['Voyante','Chaque nuit, découvre en secret le rôle d’une personne. À toi de convaincre le village sans trop en dire.'],
-  witch:['Sorcière','Tu disposes de deux potions à usage unique. Sauve la cible de la meute ou empoisonne un joueur. Tu peux aussi patienter.'],
-  hunter:['Chasseur','À ta mort, tu as un dernier choix. Désigne une personne à emporter avec toi. Tu défends le village.'],
+  witch:['Sorcière','Tu disposes de deux potions à usage unique. Sauve une cible des loups ou empoisonne un joueur, toi compris. Tu peux aussi patienter.'],
+  hunter:['Chasseur','Dès que ta mort est annoncée, tu as 15 secondes pour désigner un joueur. Si le temps expire, personne ne t’accompagne.'],
   guard:['Garde','Chaque nuit, protège une personne, toi compris. Change de cible chaque nuit.'],
-  cupid:['Cupidon','La première nuit, réunis deux amoureux. Ils peuvent s’écrire ou parler en duo en secret. Si l’un meurt, l’autre le suit. Un couple de camps opposés peut gagner à deux.'],
+  cupid:['Cupidon','La première nuit, réunis deux amoureux. Ils peuvent s’écrire ou parler en duo en secret. Si l’un meurt, l’autre le suit. Si un seul de vous est loup, survivez ensemble jusqu’au bout.'],
   detective:['Détective','Compare deux personnes chaque nuit. Tu apprendras si elles sont dans le même camp, sans connaître leurs rôles.'],
   girl:['Petite Fille','Pendant le tour de la meute, lis ses messages anonymisés dans le journal. Si les voix masquées sont activées, tu peux aussi écouter les loups sans leur répondre.'],
   medium:['Médium','La nuit, parle aux morts dans le journal. Ils verront seulement le nom de ton rôle. Avec les voix masquées, ils entendent aussi ta voix transformée si tu ouvres ton micro.'],
@@ -23,10 +23,10 @@ export const roles = {
   big:['Grand Méchant Loup','Tant que la meute n’a perdu aucun membre, tu peux dévorer une seconde victime après le choix commun.'],
   white:['Loup-Garou Blanc','Vote avec les loups, mais gagne en solitaire. Une nuit sur deux, tu peux éliminer un membre de la meute.'],
   vampire:['Vampire','Choisissez en secret une personne à convertir. Elle perd ses anciens pouvoirs et rejoint votre clan. Après une conversion, reposez-vous une nuit.'],
-  slayer:['Chasseur de Vampires','Traque une personne chaque nuit. Si c’est un vampire, tu l’élimines. Si le clan te cible, le plus jeune vampire en paie le prix.'],
+  slayer:['Chasseur de Vampires','Tant qu’un vampire vit, traque une personne chaque nuit. Si c’est un vampire, tu l’élimines. Si le clan te cible, le plus jeune vampire en paie le prix.'],
   angel:['Ange','Fais-toi condamner au premier vote d’élimination du village pour gagner. Si tu échoues, tu deviens Villageois.'],
-  jester:['Bouffon','Fais-toi condamner par le village pour gagner. La partie continue et tu peux te venger de l’un de tes accusateurs.'],
-  survivor:['Survivant','Reste en vie jusqu’à la fin, quel que soit le camp vainqueur. Tu disposes de deux protections nocturnes.'],
+  jester:['Bouffon','Si le village te condamne, tu gagnes au début de ta revanche la nuit suivante. Tu peux alors éliminer l’un de tes accusateurs.'],
+  survivor:['Survivant','Reste en vie jusqu’à la fin pour gagner, sauf si l’Ange l’emporte. Tu disposes de deux protections nocturnes.'],
   assassin:['Assassin','Gagne en solitaire. La nuit, choisis une victime. La meute ne peut pas te dévorer.'],
   pyro:['Pyromane','Marque jusqu’à deux personnes par nuit ou embrase ensemble toutes tes cibles précédentes. Ton objectif est de gagner seul.']
 };

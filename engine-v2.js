@@ -30,7 +30,7 @@ const LABELS = {
 };
 const TIMINGS = {
   role:7000, dawn:7000, captain:22000, vote:23000, tiebreak:12000,
-  voteResult:6500, hunter:12000, succession:12000, dictatorChoice:16000,
+  voteResult:6500, hunter:15000, succession:12000, dictatorChoice:16000,
   dog:14000, wild:14000, cupid:18000, guard:14000, survivor:13000,
   seer:15000, detective:17000, dictator:13000, priest:19000,
   wolves:19000, black:13000, big:14000, white:14000, assassin:14000,
@@ -38,7 +38,7 @@ const TIMINGS = {
   jester:13000, witch:17000, raven:14000,
 };
 const STANDARD = { ...TIMINGS, captain:180000, vote:180000, tiebreak:30000,
-  hunter:15000, succession:30000, dictatorChoice:60000, dog:15000,
+  succession:30000, dictatorChoice:60000, dog:15000,
   wild:15000, cupid:15000, guard:15000, survivor:15000,
   seer:15000, detective:15000, dictator:15000, priest:30000,
   wolves:30000, black:15000, big:15000, white:15000,
@@ -49,12 +49,12 @@ const ROLE_DETAILS = {
   wolf:['Votez chaque nuit avec la meute pour choisir une victime.'],
   seer:['Chaque nuit, découvrez le rôle d’un joueur.'],
   witch:['Une potion de vie et une potion de mort, chacune utilisable une fois.'],
-  hunter:['À ta mort, tu peux éliminer un joueur.'],
+  hunter:['À ta mort, tu as 15 secondes pour désigner un joueur à éliminer.'],
   dog:['La première nuit, choisissez le village ou la meute.'],
   wild:['Choisis un modèle. S’il meurt, tu rejoins la meute.'],
   cupid:['La première nuit, liez deux joueurs. Le survivant meurt avec son amour.'],
   guard:['Protégez une personne chaque nuit, sans répéter la cible précédente.'],
-  medium:['La nuit, tu peux entendre les morts.'],
+  medium:['La nuit, écris aux défunts sous le nom de Médium. Si les voix masquées sont activées, tu peux aussi leur parler.'],
   dictator:['Une fois, remplace le vote du village par ta propre décision.'],
   girl:['Écoutez anonymement la discussion des loups pendant leur tour.'],
   red:['Le Chasseur vivant te protège des attaques de la meute.'],
@@ -67,9 +67,9 @@ const ROLE_DETAILS = {
   black:['Une fois, transformez en loup la victime de la meute à sa place.'],
   big:['Tant qu’aucun loup ne meurt, dévorez une seconde victime chaque nuit.'],
   white:['Participe à la meute. Une nuit sur deux, tu peux éliminer un autre loup. Gagne seul.'],
-  jester:['Si le village t’élimine, tu gagnes personnellement et peux te venger.'],
+  jester:['Si le village t’élimine, tu gagnes au début de ta revanche la nuit suivante.'],
   angel:['Si le premier vote de jour t’élimine, tu gagnes immédiatement. Sinon, deviens villageois.'],
-  survivor:['Tu disposes de deux protections nocturnes contre certaines attaques. Survis pour gagner.'],
+  survivor:['Tu disposes de deux protections nocturnes contre certaines attaques. Survis pour gagner, sauf si l’Ange l’emporte.'],
   assassin:['Tuez une personne chaque nuit. Immunisé contre la meute. Gagnez seul.'],
   pyro:['Enduisez deux joueurs de carburant par nuit, ou brûlez tous ceux déjà enduits. Gagnez seul.'],
   vampire:['Votez chaque nuit pour convertir un joueur. Repos après une conversion.'],
@@ -107,9 +107,9 @@ export class ExpandedGame {
     this.now=now; this.events=[]; this.privateEvents=new Map();
     this.nextEventId=1; this.votes=new Map(); this.selected=new Map();
     this.nightQueue=[]; this.nightIndex=0; this.nightDeaths=new Map();
-    this.deferredDeaths=[];
+    this.deferredDeaths=[];this.blockedAttacks=new Map();this.packLostMember=false;this.redSaved=new Set();
     this.captain=null; this.captainElectionPending=true; this.tied=[];
-    this.pendingHunters=[]; this.pendingSuccession=false; this.revenge=[];
+    this.pendingHunters=[]; this.winningAngel=null; this.interruptedPhase=null; this.pendingSuccession=false; this.revenge=[];
     this.resumePhase=null; this.winner=null; this.winnerLabel=null; this.winners=[];
     this.specialWinners=new Set(); this.publicClues=[]; this.firstDayVote=true;
     this.conversionSeq=0;
@@ -185,8 +185,12 @@ export class ExpandedGame {
     return this._alive().filter(p=>p.role===role);
   }
   _night(now){
-    this.nightDeaths.clear();this.guardTargets.clear();this.wolfTarget=null;this.vampireTarget=null;
-    this.blackInfection=null;this.ravenTargets=[];
+    this.nightDeaths.clear();this.blockedAttacks.clear();this.redSaved.clear();this.guardTargets.clear();this.wolfTarget=null;this.vampireTarget=null;
+    this.blackInfection=null;this.vampireRecruit=null;this.ravenTargets=[];
+    if(!this.firstDayVote)for(const p of this._activeRole('angel')){
+      p.role='villager';p.publicCountRole='villager';
+      this._private(p.id,'conversion','Ton objectif d’Ange a échoué. Tu deviens Villageois.',now);
+    }
     for(const entry of this.deferredDeaths)this._queueAttack(entry.id,entry.reason,now);
     this.deferredDeaths=[];
     this._emit('phase','La nuit '+this.day+' tombe sur le village.',now);
@@ -203,7 +207,7 @@ export class ExpandedGame {
         for(const p of this._activeRole(role)){
           if(this.day>1 && ['dog','wild','cupid'].includes(role))continue;
           if(role==='black' && p.used.black)continue;
-          if(role==='big' && this.players.some(q=>q.wolfPack&&!q.alive))continue;
+          if(role==='big' && this.packLostMember)continue;
           if(role==='white' && this.day%2!==0)continue;
           if(role==='pirate' && p.used.pirate)continue;
           if(role==='priest' && p.used.priest)continue;
@@ -224,21 +228,31 @@ export class ExpandedGame {
       if(item.actor && item.phase!=='jester' && (!this._p(item.actor)?.alive||this._p(item.actor)?.role!==item.phase))continue;
       if(item.phase==='jester' && !this.revenge.includes(item.actor))continue;
       if(item.phase==='cupid'&&this._alive().filter(p=>!p.lover).length<2)continue;
-      if(item.phase==='priest'&&!this.players.some(p=>!p.alive&&!p.forfeited&&!p.used.revivePending&&
-          (p.team==='village'||this._p(item.actor)?.team==='wolves'&&p.team==='wolves')))continue;
+      if(item.phase==='priest'&&!this.players.some(p=>this._canRevive(this._p(item.actor),p)))continue;
       if(item.phase==='black'&&(!this.wolfTarget||!this._hasNightReason(this.wolfTarget,'wolves')))continue;
       if(item.phase==='white'&&!this._alive().some(p=>p.wolfPack&&p.id!==item.actor))continue;
+      if(item.phase==='jester'){
+        this.specialWinners.add(item.actor);
+        this._emit('reveal',this._p(item.actor).name+' gagne en tant que Bouffon.',now);
+      }
       if(item.phase==='jester'&&!
           (this._p(item.actor)?.used.jesterVoters||[]).some(id=>this._p(id)?.alive)){
         this.revenge=this.revenge.filter(id=>id!==item.actor);continue;
       }
+      if(item.phase==='slayer'&&!this._activeRole('vampire').length)continue;
+      if(item.phase==='big'&&this.packLostMember)continue;
       if(item.phase==='witch'){
         const witch=this._p(item.actor);
-        if(witch?.used.death&&(!this.wolfTarget||!this._hasNightReason(this.wolfTarget,'wolves')))continue;
+        if(witch?.used.death&&!this._witchTarget())continue;
       }
       this._enter(item.phase,now,item.actor);return;
     }
     this._dawn(now);
+  }
+  _canRevive(priest,p){
+    if(!priest||p.alive||p.forfeited||p.used.revivePending)return false;
+    const kind=this._roleType(p);
+    return kind==='village'||(priest.wolfPack&&kind==='wolves');
   }
   _targetIds(player,phase=this.phase){
     if(!player)return [];
@@ -252,20 +266,19 @@ export class ExpandedGame {
     if(phase==='tiebreak')return player.id===this.captain?[...this.tied]:[];
     if(phase==='hunter')return player.id===this.pendingHunters[0]?alive.map(p=>p.id):[];
     if(phase==='succession')return player.id===this.captain?alive.map(p=>p.id):[];
-    if(phase==='dictatorChoice')return player.id===this.dictatorPending?others.map(p=>p.id):[];
+    if(phase==='dictatorChoice')return player.id===this.dictatorPending?alive.map(p=>p.id):[];
     if(this.phaseActor!==player.id||this.phaseDone)return [];
     switch(phase){
       case 'guard':return alive.filter(p=>p.id!==player.lastProtected).map(p=>p.id);
-      case 'priest':return this.players.filter(p=>!p.alive&&!p.forfeited&&!p.used.revivePending&&
-        (p.team==='village'||player.team==='wolves'&&p.team==='wolves')).map(p=>p.id);
+      case 'priest':return this.players.filter(p=>this._canRevive(player,p)).map(p=>p.id);
       case 'white':return others.filter(p=>p.wolfPack).map(p=>p.id);
       case 'jester':return (player.used.jesterVoters||[]).filter(id=>this._p(id)?.alive);
-      case 'pyro':return others.filter(p=>!p.doused&&!this.phasePicks.includes(p.id)).map(p=>p.id);
-      case 'cupid':return alive.filter(p=>!p.lover&&!this.phasePicks.includes(p.id)).map(p=>p.id);
-      case 'detective':return others.filter(p=>!this.phasePicks.includes(p.id)).map(p=>p.id);
+      case 'pyro':return alive.filter(p=>!p.doused&&!this.phasePicks.includes(p.id)).map(p=>p.id);
+      case 'cupid':return alive.filter(p=>!p.lover).map(p=>p.id);
+      case 'detective':return others.map(p=>p.id);
       case 'wild':case 'seer':case 'big':case 'assassin':case 'slayer':
       case 'pirate':case 'raven':return others.map(p=>p.id);
-      case 'witch':return !player.used.death?others.map(p=>p.id):[];
+      case 'witch':return !player.used.death?alive.map(p=>p.id):[];
       default:return [];
     }
   }
@@ -277,8 +290,7 @@ export class ExpandedGame {
       (phase==='vampires'&&player.role==='vampire'&&player.alive)||
       ((phase==='captain'||phase==='vote')&&player.alive);
     if(phase==='hunter'&&player.id===this.pendingHunters[0])
-      return [{type:'vote',label:'Tirer',needsTarget:true,eligible:this._targetIds(player)},
-        {type:'pass',label:'Ne pas tirer',needsTarget:false,eligible:[]}];
+      return [{type:'vote',label:'Tirer',needsTarget:true,eligible:this._targetIds(player)}];
     if(phase==='succession'&&player.id===this.captain)
       return [{type:'vote',label:'Nommer un successeur',needsTarget:true,eligible:this._targetIds(player)},
         {type:'pass',label:'Choix aléatoire',needsTarget:false,eligible:[]}];
@@ -301,15 +313,16 @@ export class ExpandedGame {
       {type:'pass',label:'Garder mes protections',needsTarget:false,eligible:[]}];
     if(phase==='black')return [
       ...(this.wolfTarget&&this._hasNightReason(this.wolfTarget,'wolves')&&
-        this._p(this.wolfTarget)?.team!=='wolves'?
+        !this._p(this.wolfTarget)?.wolfPack?
         [{type:'infect',label:'Infecter la victime',needsTarget:false,eligible:[]}]:[]),
       {type:'pass',label:'Ne pas infecter',needsTarget:false,eligible:[]}];
     if(phase==='witch')return [
-      ...(!player.used.life&&this.wolfTarget&&this._hasNightReason(this.wolfTarget,'wolves')?
+      ...(!player.used.life&&this._witchTarget()?
         [{type:'save',label:'Potion de vie',needsTarget:false,eligible:[]}]:[]),
       ...(!player.used.death?[{type:'poison',label:'Potion de mort',needsTarget:true,eligible:this._targetIds(player)}]:[]),
       {type:'pass',label:'Ne rien faire',needsTarget:false,eligible:[]}];
     if(phase==='pyro')return [
+      ...(this.phasePicks.length?[{type:'cancel',label:'Annuler le premier choix',needsTarget:false,eligible:[]}]:[]),
       {type:'douse',label:this.phasePicks.length?'Enduire un second joueur':'Enduire deux joueurs',
         needsTarget:true,eligible:this._targetIds(player)},
       ...(this.players.some(p=>p.doused&&p.alive)?
@@ -348,27 +361,48 @@ export class ExpandedGame {
     if(voters.length&&voters.every(p=>this.votes.has(p.id)))
       this.phaseEndsAt=Math.min(this.phaseEndsAt,now+(this.fast?3200:['wolves','vampires'].includes(this.phase)?10000:20000));
   }
+  // The first resolved attack owns this slot, even when a protection
+  // neutralizes it. A successful cure frees it for later actions.
+  _witchTarget(){
+    for(const [id,causes] of this.nightDeaths)
+      if(this._p(id)?.alive&&(causes.has('wolves')||causes.has('big')))return id;
+    for(const [id,reason] of this.blockedAttacks)
+      if(this._p(id)?.alive&&['wolves','big'].includes(reason))return id;
+    return null;
+  }
+  _wolfTargetFor(player){
+    if(!player?.alive||this.phaseDone||this.phaseActor!==player.id)return null;
+    if(this.phase==='witch')return this._witchTarget();
+    return this.phase==='black'&&this._hasNightReason(this.wolfTarget,'wolves')?this.wolfTarget:null;
+  }
   _queueAttack(id,reason,now){
     const target=this._p(id);
-    if(!target?.alive)return false;
+    if(!target?.alive || this.nightDeaths.has(id) || this.blockedAttacks.has(id))return false;
+    const blocked=(immune=false)=>{
+      this.blockedAttacks.set(id,reason);
+      if(immune){
+        const recipients=reason==='big'?[this._p(this.phaseActor)]:this._alive().filter(p=>p.wolfPack);
+        for(const mate of recipients)if(mate)this._private(mate.id,'result',target.name+' résiste à cette attaque.',now);
+      }
+      return false;
+    };
     const claw=['wolves','big','white','assassin'].includes(reason);
     // Le Chaperon est immunisé avant que le Garde ne consomme sa protection.
     if(['wolves','big'].includes(reason)&&target.role==='red'&&this._activeRole('hunter').length){
-      this._private(target.id,'protection','Le Chasseur t’a protégé.',now);
-      return false;
+      this.redSaved.add(id);
+      return blocked(true);
     }
     if(claw&&this.guardTargets.has(target.id)){
       this.guardTargets.delete(target.id);
       this._private(target.id,'protection','Le Garde t’a protégé cette nuit.',now);
-      return false;
+      return blocked();
     }
     if(claw&&target.role==='survivor'&&target.used.shieldTonight){
       this._private(target.id,'protection','Ta protection t’a sauvé.',now);
-      return false;
+      return blocked();
     }
     if(['wolves','big'].includes(reason)&&target.role==='assassin'){
-      this._private(target.id,'protection','Tu es immunisé contre cette attaque.',now);
-      return false;
+      return blocked(true);
     }
     if(!this.nightDeaths.has(id))this.nightDeaths.set(id,new Set());
     this.nightDeaths.get(id).add(reason);
@@ -391,7 +425,10 @@ export class ExpandedGame {
       return candidate?.role==='vampire'||!candidate?.wolfPack;
     }):leaders;
     this.wolfTarget=max?this._pick(eligible)?.id||null:null;
-    if(this.wolfTarget)this._queueAttack(this.wolfTarget,'wolves',now);
+    const victim=this._p(this.wolfTarget);
+    for(const mate of this._voteParticipants())
+      this._private(mate.id,'verdict',victim?'La meute a désigné '+victim.name+'.':'La meute n’a désigné personne.',now);
+    if(victim)this._queueAttack(victim.id,'wolves',now);
   }
   _resolveVampires(now){
     const tally=this._tally(),max=tally[0]?.count||0;
@@ -404,7 +441,7 @@ export class ExpandedGame {
         this._private(vampire.id,'result',message,now);
     };
     if(!target){notify('Personne n’a été infecté.');return;}
-    if(target.wolfPack||target.role==='vampire'){
+    if(target.wolfPack||target.id===this.blackInfection||target.role==='vampire'){
       notify('Votre cible est immunisée.');return;
     }
     if(target.role==='slayer'){
@@ -426,6 +463,7 @@ export class ExpandedGame {
       notify('Votre cible est protégée.');
       return;
     }
+    target.roleBeforeBite=target.role;
     target.role='vampire';target.team='vampires';target.wolfPack=false;
     target.infected=false;target.used={};target.publicRole=null;
     target.conversionOrder=++this.conversionSeq;
@@ -433,17 +471,19 @@ export class ExpandedGame {
     this._private(target.id,'conversion','Tu deviens Vampire et perds tes anciens pouvoirs.',now);
     for(const v of this._activeRole('vampire'))if(v.id!==target.id)
       this._private(v.id,'conversion',target.name+' rejoint les Vampires.',now);
-    this._emit('conversion','Quelqu’un a été transformé en Vampire cette nuit.',now);
+    this.vampireRecruit=target.id;
   }
   _actorAction(player,type,target,now){
     const phase=this.phase,chosen=this._p(target);
+    if(phase==='pyro'&&type==='cancel'){
+      this.phasePicks=[];
+      return null;
+    }
     if(type==='pass'||type==='stay'){
       if(phase==='guard')player.lastProtected=null;
       if(phase==='dog'&&type==='stay')
         this._private(player.id,'choice','Tu restes fidèle au village.',now);
-      if(phase==='pyro'&&this.phasePicks.length){
-        for(const id of this.phasePicks)this._douse(id,now);
-      }
+      if(phase==='pyro')this.phasePicks=[];
       if(phase==='jester')this.revenge=this.revenge.filter(id=>id!==player.id);
       this._finishActor(now);return null;
     }
@@ -451,6 +491,8 @@ export class ExpandedGame {
       if(type!=='join')return 'Choisis ton camp.';
       player.team='wolves';player.wolfPack=true;
       this._private(player.id,'conversion','Tu as rejoint la meute.',now);
+      for(const mate of this._alive().filter(p=>p.wolfPack&&p.id!==player.id))
+        this._private(mate.id,'conversion',player.name+' rejoint la meute.',now);
       this._finishActor(now);return null;
     }
     if(phase==='survivor'){
@@ -471,21 +513,18 @@ export class ExpandedGame {
       player.used.black=true;
       const victim=this._p(this.wolfTarget);
       this._clearNightReason(victim.id,'wolves');
-      victim.team='wolves';victim.wolfPack=true;victim.infected=true;
       this.blackInfection=victim.id;
       this._private(player.id,'conversion','Tu as infecté '+victim.name+'.',now,{effect:{role:'black',kind:'infect',targets:[victim.id]}});
-      this._private(victim.id,'conversion','Tu as rejoint les loups-garous. Tu gardes ton pouvoir.',now);
-      for(const mate of this._alive().filter(p=>p.wolfPack&&p.id!==victim.id))
-        this._private(mate.id,'conversion',victim.name+' rejoint la meute.',now);
       this.wolfTarget=null;
       this._finishActor(now);return null;
     }
     if(phase==='witch'){
       if(type==='save'){
-        if(player.used.life||!this.wolfTarget||!this._hasNightReason(this.wolfTarget,'wolves'))
-          return 'Potion de vie indisponible.';
-        this._clearNightReason(this.wolfTarget,'wolves');player.used.life=true;
-        this._private(player.id,'protection','Tu as sauvé '+this._p(this.wolfTarget).name+'.',now,{effect:{role:'witch',kind:'save',targets:[this.wolfTarget]}});
+        const id=this._witchTarget();
+        if(player.used.life||!id)return 'Potion de vie indisponible.';
+        this._clearNightReason(id,'wolves');this._clearNightReason(id,'big');
+        player.used.life=true;
+        this._private(player.id,'protection','Tu as utilisé la potion de vie sur '+this._p(id).name+'.',now,{effect:{role:'witch',kind:'save',targets:[id]}});
       }else if(type==='poison'){
         if(player.used.death||!this._targetIds(player).includes(target))
           return 'Potion de mort indisponible.';
@@ -496,6 +535,7 @@ export class ExpandedGame {
     }
     if(phase==='pyro'&&type==='ignite'){
       if(!this.players.some(p=>p.alive&&p.doused))return 'Personne n’est enduit.';
+      this.phasePicks=[];
       for(const p of this._alive().filter(p=>p.doused)){
         p.doused=false;this._queueAttack(p.id,'pyro',now);
       }
@@ -504,6 +544,11 @@ export class ExpandedGame {
     }
     if(!['vote','douse','revive','protect','abduct'].includes(type)||
         !this._targetIds(player).includes(target))return 'Cette cible est indisponible.';
+    if((phase==='cupid'||phase==='detective')&&this.phasePicks[0]===target){
+      this.phasePicks=[];
+      this._private(player.id,'choice','Premier choix annulé.',now);
+      return null;
+    }
     if(phase==='wild'){
       player.model=target;
       this._private(player.id,'choice',chosen.name+' est ton modèle.',now);
@@ -522,11 +567,11 @@ export class ExpandedGame {
       this.guardTargets.add(target);player.lastProtected=target;
       this._private(player.id,'protection',chosen.name+' est protégé cette nuit.',now,{effect:{role:'guard',kind:'protect',targets:[target]}});
     }else if(phase==='seer'){
-      const result={target,role:chosen.role,roleName:ROLE_NAMES[chosen.role],
-        team:chosen.team};
+      const role=chosen.roleBeforeBite??chosen.role;
+      const result={target,role,roleName:ROLE_NAMES[role]};
       this.resultByPlayer.set(player.id,result);
       player.visions.push({...result,day:this.day});
-      this._private(player.id,'result',chosen.name+' est '+ROLE_NAMES[chosen.role]+'.',now,{effect:{role:'seer',kind:'vision',targets:[target],reveal:ROLE_NAMES[chosen.role]}});
+      this._private(player.id,'result',chosen.name+' est '+result.roleName+'.',now,{effect:{role:'seer',kind:'vision',targets:[target],reveal:result.roleName}});
     }else if(phase==='detective'){
       this.phasePicks.push(target);
       if(this.phasePicks.length===1){
@@ -542,6 +587,7 @@ export class ExpandedGame {
     }else if(phase==='priest'){
       player.used.priest=true;
       chosen.used.revivePending=true;
+      this._private(chosen.id,'revival','Le Prêtre te ramènera au village à l’aube.',now);
       this._private(player.id,'choice',chosen.name+' reviendra au lever du jour.',now,{effect:{role:'priest',kind:'revive',targets:[target]}});
     }else if(phase==='big'){
       this._queueAttack(target,'big',now);
@@ -558,14 +604,15 @@ export class ExpandedGame {
         this._private(player.id,'choice',chosen.name+' est sélectionné. Choisis une seconde cible.',now);
         return null;
       }
-      for(const id of this.phasePicks)this._douse(id,now);
+      for(const id of this.phasePicks)this._douse(id,now,player.id);
+      this.phasePicks=[];
     }else if(phase==='slayer'){
       const vampire=chosen.role==='vampire';
       this.resultByPlayer.set(player.id,{target,vampire});
       if(vampire)this._queueAttack(target,'slayer',now);
       this._private(player.id,'result',chosen.name+(vampire?' est Vampire et va mourir.':' n’est pas Vampire.'),now);
     }else if(phase==='pirate'){
-      player.hostage=target;player.used.pirate=true;
+      player.hostage=target;chosen.captor=player.id;player.used.pirate=true;
       this._private(player.id,'choice',chosen.name+' est ton otage.',now);
       this._private(target,'hostage',player.name+' t’a pris en otage.',now);
     }else if(phase==='jester'){
@@ -573,15 +620,18 @@ export class ExpandedGame {
       this.revenge=this.revenge.filter(id=>id!==player.id);
       this._private(player.id,'choice','Tu hantes '+chosen.name+'.',now,{effect:{role:'jester',kind:'haunt',targets:[target]}});
     }else if(phase==='raven'){
-      this.ravenTargets.push(target);
+      if(!this.ravenTargets.includes(target))this.ravenTargets.push(target);
       this._private(player.id,'choice',chosen.name+' recevra deux voix supplémentaires.',now);
     }else return 'Action indisponible.';
     this._finishActor(now);return null;
   }
-  _douse(id,now){
+  _douse(id,now,actor=this.phaseActor){
     const target=this._p(id);
     if(!target?.alive||target.doused)return;
-    if(target.role==='assassin')return;
+    if(target.role==='assassin'){
+      this._private(actor,'result',target.name+' résiste au carburant.',now);
+      return;
+    }
     target.doused=true;
     this._private(id,'danger','Tu es recouvert de carburant.',now);
   }
@@ -596,15 +646,12 @@ export class ExpandedGame {
     if(!allowed)return 'Aucune action disponible pour toi actuellement.';
     if(allowed.needsTarget&&!allowed.eligible.includes(target))return 'Cette cible est indisponible.';
     if(type==='pass'&&!allowed.needsTarget){
-      if(this.phase==='hunter'){
-        this.pendingHunters.shift();this._afterEffects(now);return null;
-      }
       if(this.phase==='succession'){
         this._setCaptain(this._pick(this._alive())?.id||null,now);
         this._afterEffects(now);return null;
       }
       if(this.phase==='dictatorChoice'){
-        this.dictatorPending=null;this._afterEffects(now);return null;
+        this._resolveDictator(null,now);return null;
       }
     }
     if(['captain','vote','wolves','vampires'].includes(this.phase)){
@@ -630,9 +677,9 @@ export class ExpandedGame {
     }
     if(this.phase==='hunter'){
       this.pendingHunters.shift();
-      this._kill([{id:target,reason:'hunter'}],now);
       this._emit('reveal',player.name+' tire sur '+this._p(target).name+' !',now);
-      this._enter('voteResult',now);return null;
+      this._kill([{id:target,reason:'hunter'}],now);
+      this._afterEffects(now);return null;
     }
     if(this.phase==='succession'){
       this._setCaptain(target,now);this._afterEffects(now);return null;
@@ -667,13 +714,15 @@ export class ExpandedGame {
       if(!victim?.alive)continue;
       let reason=entry.reason;
       if(reason==='vote'&&victim.role==='pirate'&&victim.hostage&&
-          this._p(victim.hostage)?.alive){
+          this._p(victim.hostage)?.alive&&this._p(victim.hostage).captor===victim.id){
         this._emit('reveal',victim.name+' est Pirate. Son otage meurt à sa place.',now);
         victim.publicRole='pirate';
         victim=this._p(victim.hostage);reason='pirate';
       }
       if(!victim?.alive)continue;
       victim.alive=false;victim.publicRole=victim.role;
+      victim.captor=null;
+      if(victim.wolfPack)this.packLostMember=true;
       const death={id:victim.id,name:victim.name,role:victim.role,
         roleName:ROLE_NAMES[victim.role],reason};
       killed.push(death);
@@ -681,13 +730,11 @@ export class ExpandedGame {
       if(victim.role==='hunter'&&reason!=='forfeit')this.pendingHunters.push(victim.id);
       if(victim.id===this.captain)this.pendingSuccession=true;
       if(victim.role==='jester'&&reason==='vote'){
-        this.specialWinners.add(victim.id);
         victim.used.jesterVoters=[...this.votes].filter(([,v])=>v===victim.id).map(([id])=>id);
-        if(victim.used.jesterVoters.length)this.revenge.push(victim.id);
-        this._emit('reveal',victim.name+' était Bouffon et gagne personnellement.',now);
+        this.revenge.push(victim.id);
       }
       if(victim.role==='angel'&&reason==='vote'&&this.firstDayVote){
-        this._finalize('angel',now,[victim.id]);
+        this.winningAngel=victim.id;
       }
       if(victim.role==='reaper'&&reason!=='forfeit'){
         if(['wolves','big'].includes(reason)){
@@ -727,12 +774,12 @@ export class ExpandedGame {
       winner===p.role&&p.team==='solo').map(p=>p.id);
     const winners=new Set(main);
     for(const id of this.specialWinners)winners.add(id);
-    for(const p of this._alive())if(p.role==='survivor')winners.add(p.id);
+    if(winner!=='angel')for(const p of this._alive())if(p.role==='survivor')winners.add(p.id);
     // Mixed-team lovers cannot share an ordinary faction victory.
     if(!['couple','angel'].includes(winner))
       for(const id of [...winners]){
         const p=this._p(id),other=this._p(p?.lover);
-        if(other&&other.team!==p.team&&(p.team==='wolves'||other.team==='wolves'||p.team==='solo'||other.team==='solo'))
+        if(other&&(p.wolfPack!==other.wolfPack||p.team==='solo'||other.team==='solo'))
           winners.delete(id);
       }
     this.winners=[...winners];
@@ -741,9 +788,10 @@ export class ExpandedGame {
   }
   _checkWinner(now){
     if(this.phase==='ended')return true;
+    if(this.winningAngel){this._finalize('angel',now,[this.winningAngel]);return true;}
     const contenders=this._alive().filter(p=>p.team!=='none');
     if(contenders.length===2&&contenders[0].lover===contenders[1].id&&
-        contenders[1].lover===contenders[0].id&&contenders[0].team!==contenders[1].team){
+        contenders[1].lover===contenders[0].id&&contenders[0].wolfPack!==contenders[1].wolfPack){
       this._finalize('couple',now,contenders.map(p=>p.id));return true;
     }
     const teams=[...new Set(contenders.map(p=>p.team))];
@@ -768,33 +816,69 @@ export class ExpandedGame {
   _dawn(now){
     const entries=[...this.nightDeaths].map(([id,reasons])=>({id,reason:[...reasons][0]}));
     this._kill(entries,now);this.nightDeaths.clear();
+    if(this.dictatorPending&&this._p(this.dictatorPending)?.role!=='dictator')this.dictatorPending=null;
     for(const p of this.players.filter(p=>p.used.revivePending)){
       p.used.revivePending=false;
       if(p.alive)continue;
       p.alive=true;p.role='villager';p.team='village';p.wolfPack=false;
       p.publicRole='villager';p.publicCountRole='villager';p.used={};p.doused=false;
-      p.infected=false;p.lover=null;p.loverKnownRole=null;p.hostage=null;p.model=null;
+      p.infected=false;p.roleBeforeBite=null;p.captor=null;p.lover=null;p.loverKnownRole=null;p.hostage=null;p.model=null;
       p.visions=[];this.resultByPlayer.delete(p.id);
       this._emit('revival',p.name+' revient à la vie comme Villageois.',now);
     }
-    if(this.blackInfection)this._emit('conversion','Un joueur a rejoint la meute cette nuit.',now);
+    const recruit=this._p(this.blackInfection);
+    if(recruit?.alive){
+      recruit.team='wolves';recruit.wolfPack=true;recruit.infected=true;
+      this._private(recruit.id,'conversion','Tu as rejoint les loups-garous. Tu gardes ton pouvoir.',now);
+      for(const mate of this._alive().filter(p=>p.wolfPack&&p.id!==recruit.id))
+        this._private(mate.id,'conversion',recruit.name+' rejoint la meute.',now);
+      this._emit('conversion','Un joueur a rejoint la meute cette nuit.',now);
+    }
+    if(this._p(this.vampireRecruit)?.alive)
+      this._emit('conversion','Quelqu’un a été transformé en Vampire cette nuit.',now);
+    for(const id of this.redSaved)
+      if(this._p(id)?.role==='red')
+        this._private(id,'protection','Le Chasseur t’a protégé.',now);
     this._bearClue(now);
     this.resumePhase=this.captainElectionPending?'captain':'vote';
     for(const p of this.players)p.used.shieldTonight=false;
-    this._enter('dawn',now);
+    this._announceResult('dawn',now);
     if(!this.lastDeaths.length)this._emit('reveal','Personne n’est mort cette nuit.',now);
+  }
+  _announceResult(phase,now){
+    if(!this.pendingHunters.length){
+      if(this.winningAngel)this._checkWinner(now);
+      else this._enter(phase,now);
+      return;
+    }
+    this._emit('phase',LABELS[phase]+'.',now);
+    this._afterEffects(now);
   }
   _afterEffects(now){
     if(this.phase==='ended')return;
     if(this.pendingHunters.length){this._enter('hunter',now,this.pendingHunters[0]);return;}
-    if(this._checkWinner(now))return;
+    // A pause must not decide the winning side before the night's pending
+    // infections, revivals and attacks have been resolved.
+    if(!ORDER.includes(this.interruptedPhase?.phase)&&this._checkWinner(now))return;
+    if(this.interruptedPhase){
+      const {pausedAt,...state}=this.interruptedPhase;
+      this.interruptedPhase=null;
+      Object.assign(this,state);
+      this.phaseStartedAt+=now-pausedAt;
+      this.phaseEndsAt+=now-pausedAt;
+      this._pruneChoices();
+      if(this.phaseActor&&!this._p(this.phaseActor)?.alive&& !['jester','succession'].includes(this.phase))
+        this.phaseEndsAt=now;
+      return;
+    }
     if(this.pendingSuccession&&this.captain){
       this._enter('succession',now,this.captain);return;
     }
     const next=this.resumePhase||'vote';this.resumePhase=null;
     if(next==='night'){
       this.day++;this.turn++;this._night(now);
-    }else if(this.dictatorPending&&this._p(this.dictatorPending)?.alive){
+    }else if(this.dictatorPending&&this._p(this.dictatorPending)?.alive&&this._p(this.dictatorPending).role==='dictator'){
+      this._emit('reveal',this._p(this.dictatorPending).name+' révèle son rôle de Dictateur et prend le pouvoir.',now);
       this.resumePhase='night';
       this._enter('dictatorChoice',now,this.dictatorPending);
     }else if(next==='captain'){
@@ -805,8 +889,10 @@ export class ExpandedGame {
   _resolveDictator(target,now){
     const dictator=this._p(this.dictatorPending),victim=this._p(target);
     this.dictatorPending=null;this.resumePhase='night';
-    this._emit('reveal',(dictator?.name||'Le Dictateur')+' réalise un coup d’État.',now);
-    if(!victim){this._afterEffects(now);return;}
+    if(!victim){
+      this._emit('reveal',(dictator?.name||'Le Dictateur')+' renonce à désigner une victime.',now);
+      this._afterEffects(now);return;
+    }
     const village=this._roleType(victim)==='village';
     this._kill([{id:target,reason:'dictator'}],now);
     if(village&&dictator?.alive){
@@ -818,7 +904,7 @@ export class ExpandedGame {
       this.captainElectionPending=false;
     }
     this.lastVote={kind:'dictator',target,tally:[],tie:false};
-    this._enter('voteResult',now);
+    this._announceResult('voteResult',now);
   }
   _resolveVote(target,now,tie=false){
     const phase=this.phase;
@@ -837,15 +923,9 @@ export class ExpandedGame {
       this.resumePhase='night';
       if(target)this._kill([{id:target,reason:'vote'}],now);
       else{this.lastDeaths=[];this._emit('reveal','Personne n’est mort au vote.',now);}
-      if(this.firstDayVote){
-        this.firstDayVote=false;
-        for(const p of this._activeRole('angel')){
-          p.role='villager';p.team='village';p.publicCountRole='villager';
-          this._private(p.id,'conversion','Ton objectif d’Ange a échoué. Tu deviens Villageois.',now);
-        }
-      }
+      this.firstDayVote=false;
     }
-    if(this.phase!=='ended')this._enter('voteResult',now);
+    if(this.phase!=='ended')this._announceResult('voteResult',now);
   }
   _closeVote(now){
     const tally=this._tally(),max=tally[0]?.count||0;
@@ -889,6 +969,8 @@ export class ExpandedGame {
   }
   _botTarget(bot,eligible){
     let options=eligible.filter(id=>this.phase!=='vote'||id!==bot.id);
+    if(['cupid','detective'].includes(this.phase))options=options.filter(id=>!this.phasePicks.includes(id));
+    if(['pyro','witch','dictatorChoice'].includes(this.phase))options=options.filter(id=>id!==bot.id);
     if(!options.length)options=eligible;
     if(this.phase==='wolves'){
       const outsiders=options.filter(id=>!this._p(id).wolfPack);
@@ -896,7 +978,7 @@ export class ExpandedGame {
     }
     if(this.phase==='vote'){
       if(bot.role==='seer'&&bot.team==='village'){
-        const seen=bot.visions.find(v=>v.team==='wolves'&&options.includes(v.target));
+        const seen=bot.visions.find(v=>PACK.has(v.role)&&options.includes(v.target));
         if(seen)return seen.target;
       }
       if(bot.team==='village'&&this.publicClues.length&&this._random()<.75){
@@ -917,9 +999,9 @@ export class ExpandedGame {
     if(!bots.length)return;
     if(step===0){
       const seer=bots.find(p=>p.role==='seer'&&p.team==='village'&&
-        p.visions.some(v=>v.team==='wolves'&&this._p(v.target)?.alive));
+        p.visions.some(v=>PACK.has(v.role)&&this._p(v.target)?.alive));
       if(seer&&this._random()<.82){
-        const seen=seer.visions.find(v=>v.team==='wolves'&&this._p(v.target)?.alive);
+        const seen=seer.visions.find(v=>PACK.has(v.role)&&this._p(v.target)?.alive);
         this.publicClues.push({target:seen.target,speaker:seer.id});
         this._emit('dialogue','J’ai sondé '+this._p(seen.target).name+' cette nuit. C’est un loup-garou.',now,seer.id);
         return;
@@ -951,12 +1033,16 @@ export class ExpandedGame {
         this.tied=[];this._resolveVote(target,now,true);break;
       }
       case 'voteResult':this._afterEffects(now);break;
-      case 'hunter':this.pendingHunters.shift();this._afterEffects(now);break;
+      case 'hunter':{
+        const hunter=this._p(this.pendingHunters.shift());
+        this._emit('reveal',hunter.name+' n’a pas tiré à temps.',now);
+        this._afterEffects(now);break;
+      }
       case 'succession':
         this._setCaptain(this._pick(this._alive())?.id||null,now);
         this._afterEffects(now);break;
       case 'dictatorChoice':
-        this.dictatorPending=null;this._afterEffects(now);break;
+        this._resolveDictator(null,now);break;
       case 'wolves':this._resolvePack(now);this._nextNightPhase(now);break;
       case 'vampires':this._resolveVampires(now);this._nextNightPhase(now);break;
       default:
@@ -979,6 +1065,14 @@ export class ExpandedGame {
         }
     }
   }
+  _pruneChoices(){
+    if(['captain','vote','tiebreak','wolves','vampires'].includes(this.phase)){
+      for(const [voter,target] of this.votes)
+        if(!this._p(voter)?.alive||!this._p(target)?.alive)this.votes.delete(voter);
+      this.tied=this.tied.filter(target=>this._p(target)?.alive);
+    }
+    if(this.phase==='cupid'||this.phase==='detective')this.phasePicks=this.phasePicks.filter(target=>this._p(target)?.alive);
+  }
   forfeit(id,now=Date.now()){
     this.tick(now);
     const player=this._p(id);
@@ -990,18 +1084,24 @@ export class ExpandedGame {
     if(this.phaseActor===id){
       this.phaseDone=true;this.phaseEndsAt=Math.min(this.phaseEndsAt,now+1200);
     }
-    if(['captain','vote','tiebreak','wolves','vampires'].includes(this.phase)){
-      for(const [voter,target] of this.votes)
-        if(!this._p(voter)?.alive||!this._p(target)?.alive)this.votes.delete(voter);
-      this.tied=this.tied.filter(target=>this._p(target)?.alive);
+    this._pruneChoices();
+    // A departing player's lover can die mid-turn and still have a last shot.
+    if(this.pendingHunters.length&&this.phase!=='hunter'){
+      if(!['voteResult','dawn'].includes(this.phase)){
+        const {phase,phaseActor,phaseStartedAt,phaseEndsAt,phaseDone,phasePicks,botSpeechStep,botDelay}=this;
+        this.interruptedPhase={pausedAt:now,phase,phaseActor,phaseStartedAt,phaseEndsAt,
+          phaseDone,phasePicks,botSpeechStep,botDelay};
+      }
+      this._afterEffects(now);
+      return null;
     }
-    if(this.phase==='cupid'||this.phase==='detective')this.phasePicks=this.phasePicks.filter(target=>this._p(target)?.alive);
-    if(this.phase==='hunter'&&this.pendingHunters[0]===id)this.pendingHunters.shift();
     if(this.phase==='succession'&&this.captain===id){
       this._setCaptain(this._pick(this._alive())?.id||null,now);
       this._afterEffects(now);
     }
-    if(this.phase!=='ended'&&!this.pendingHunters.length)this._checkWinner(now);
+    const unsettled=ORDER.includes(this.phase)&&(this.blackInfection||this.nightDeaths.size||
+      this.players.some(p=>p.used.revivePending));
+    if(this.phase!=='ended'&&!this.pendingHunters.length&&!unsettled)this._checkWinner(now);
     return null;
   }
   _hint(player,choices){
@@ -1014,8 +1114,8 @@ export class ExpandedGame {
       this.phase==='dawn'?'Le village découvre les résultats de la nuit.':
       this.phase==='voteResult'?'Le résultat du vote est annoncé.':
       this.phase==='role'?'Lis ta carte secrète.':'Attends ton tour.';
-    if(['witch','black'].includes(this.phase)&&this.wolfTarget&&this._hasNightReason(this.wolfTarget,'wolves'))
-      return this._p(this.wolfTarget).name+' est la victime désignée par la meute.';
+    const wolfTarget=this._wolfTargetFor(player);
+    if(wolfTarget)return 'Les loups ont visé '+this._p(wolfTarget).name+'.';
     if(this.phase==='cupid'||this.phase==='detective'||this.phase==='pyro')
       return this.phasePicks.length?'Choisis une seconde personne.':choices[0].label+'.';
     const instructions={
@@ -1038,10 +1138,12 @@ export class ExpandedGame {
     const eligible=choices.find(c=>c.needsTarget)?.eligible||[];
     const tally=new Map(this._tally().map(v=>[v.id,v.count]));
     const group=['captain','vote','wolves','vampires'].includes(this.phase);
-    const selected=group?this.votes.get(id)||null:null;
+    const selected=group?this.votes.get(id)||null:
+      player&&this.phaseActor===id&&!this.phaseDone&&['cupid','detective'].includes(this.phase)?this.phasePicks[0]??null:null;
     const privateEvents=this.privateEvents.get(id)||[];
     const revealAll=this.phase==='ended';
-    const night=ORDER.includes(this.phase);
+    const night=ORDER.includes(this.phase)||
+      (this.phase==='hunter'&&ORDER.includes(this.interruptedPhase?.phase));
     const wolfView=player?.alive&&player?.wolfPack&&this.phase==='wolves';
     const vampireView=player?.alive&&player?.role==='vampire'&&this.phase==='vampires';
     const details=player?[...ROLE_DETAILS[player.role]]:[];
@@ -1050,7 +1152,7 @@ export class ExpandedGame {
       if(other)details.push('Ton amour est '+other.name+' ('+ROLE_NAMES[player.loverKnownRole]+').');
     }
     if(player?.model)details.push('Ton modèle est '+this._p(player.model)?.name+'.');
-    if(player?.hostage)details.push('Ton otage est '+this._p(player.hostage)?.name+'.');
+    if(player?.hostage&&this._p(player.hostage)?.captor===id)details.push('Ton otage est '+this._p(player.hostage)?.name+'.');
     if(player?.doused)details.push('Tu es recouvert de carburant.');
     if(player?.infected)details.push('Tu as été infecté par la meute.');
     if(player?.role==='survivor')details.push('Protections restantes : '+player.shields+'.');
@@ -1087,10 +1189,10 @@ export class ExpandedGame {
           tally.get(p.id)||0:0,
         selectedByMe:p.id===selected,
       })),
+      pendingHunters:[...this.pendingHunters],
       captain:this.captain,selected,canAct:!!choices.length,eligible,
       choices:choices.map(c=>({...c,eligible:[...c.eligible]})),
-      wolfTarget:player?.alive&&this.phaseActor===id&&['witch','black'].includes(this.phase)
-        &&this._hasNightReason(this.wolfTarget,'wolves')?this.wolfTarget:null,
+      wolfTarget:this._wolfTargetFor(player),
       wolfMates:player?.alive&&player?.wolfPack?this.players.filter(p=>p.alive&&p.wolfPack&&p.id!==id).map(p=>p.id):[],
       wolfVotes:wolfView?this._tally():[],
       vampireMates:player?.alive&&player?.role==='vampire'?this.players.filter(p=>p.alive&&p.role==='vampire'&&p.id!==id).map(p=>p.id):[],

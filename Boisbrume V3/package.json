@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "internet": "node scripts/internet.js",
+    "test:chasseur": "node scripts/recette/chasseur.js",
     "test:atelier": "node scripts/recette/atelier-v3.js",
     "test:mesures": "node scripts/recette/mesures-v3.js",
     "test:reprise": "node scripts/recette/reprise-v3.js",

@@ -15,7 +15,10 @@ export function access(room,id,view) {
     if(!g)voice='lobby';
   } else if(player) {
     const night=(view??g.view(id)).night;
-    if(!player.alive){
+    if(!player.alive&&g.phase==='hunter'&&g.pendingHunters?.includes(id)){
+      // Until the decision is settled, the dead cannot pass clues to a Hunter.
+      reading.push('day');
+    }else if(!player.alive){
       writing.push('dead');reading.push('day');voice='dead';
     }else{
       if(g.phase==='role'){
