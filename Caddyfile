@@ -1,0 +1,4 @@
+{$BOISBRUME_DOMAIN} {
+	encode gzip
+	reverse_proxy jeu:4174
+}

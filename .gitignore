@@ -1,0 +1,9 @@
+node_modules/
+*.mp4
+.DS_Store
+.playwright/
+test-results/
+*.log
+Boisbrume.zip
+
+Boisbrume V2*.zip

@@ -1,0 +1,32 @@
+services:
+  jeu:
+    build: .
+    environment:
+      PUBLIC_ORIGIN: https://${BOISBRUME_DOMAIN:?Définis BOISBRUME_DOMAIN}
+      HOST_SECRET: ${HOST_SECRET:?Définis HOST_SECRET}
+    restart: unless-stopped
+    read_only: true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4174/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      start_period: 5s
+      timeout: 4s
+      retries: 3
+  web:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      BOISBRUME_DOMAIN: ${BOISBRUME_DOMAIN:?Définis BOISBRUME_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      jeu:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  caddy_data:
+  caddy_config:

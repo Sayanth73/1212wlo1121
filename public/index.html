@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102727">
+<title>Loup-Garou · Les nuits de Boisbrume V3</title>
+<link rel="icon" href="/wolf.svg" type="image/svg+xml">
+<link rel="preload" href="/pixel.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/voix-v3.css">
+<link rel="stylesheet" href="/cards.css">
+<link rel="stylesheet" href="/powers.css">
+<link rel="stylesheet" href="/v3.css">
+<script type="importmap">{"imports":{"three":"/three.module.min.js"}}</script>
+</head>
+<body data-screen="home">
+<canvas id="world" aria-label="Place du village de Boisbrume"></canvas>
+<div id="reconnect" role="status" hidden></div>
+<div id="shade"></div>
+<div id="labels"></div>
+<div id="sleep" hidden></div>
+<header id="toolbar">
+  <button id="history" title="Mes parties" aria-label="Mes parties"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7M12 7v6l4 2"/></svg></button>
+  <button id="graphics" title="Qualité graphique" aria-label="Qualité graphique"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M2 4h20v14H2zM8 21h8m-4-3v3M4 15l5-6 4 4 2-2 5 4"/><circle cx="16.5" cy="8" r="1.25" fill="currentColor" stroke="none"/></svg></button>
+  <button id="mic" title="Activer le micro" aria-label="Activer le micro" hidden><svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3" fill="none"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 9v2a7 7 0 0 0 14 0V9M12 18v4M8 22h8"/><path id="micOff" stroke="#ff8467" d="m2 2 20 20"/></svg></button>
+  <button id="voiceSettings" title="Réglages vocaux" aria-label="Réglages vocaux" hidden><svg class="icon" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.2"><path d="M3 12v-1a9 9 0 0 1 18 0v1M3 12h4v8H3zM17 12h4v8h-4zM21 19v2h-9"/></svg></button>
+  <button id="rules" aria-label="Règles du jeu" title="Règles du jeu" data-icon="book"></button>
+  <button id="stop" aria-label="Arrêter la partie" title="Arrêter la partie" data-icon="stop" hidden></button>
+  <button id="sound" aria-label="Couper le son" title="Couper le son" data-icon="sound"></button>
+  <button id="full" aria-label="Plein écran" title="Plein écran" data-icon="full"></button>
+  <button id="exit" aria-label="Quitter" title="Quitter" data-icon="exit" hidden></button>
+</header>
+<main id="home">
+  <div id="brand">
+    <img src="/wolf.svg" alt="">
+    <h1>LOUP-GAROU</h1>
+    <div class="subtitle">Les nuits de Boisbrume · V3</div>
+  </div>
+  <nav>
+    <button id="create" class="btn gold"><span data-icon="users"></span>Créer un salon</button>
+    <button id="join" class="btn"><span data-icon="key"></span>Rejoindre un salon</button>
+    <button id="solo" class="btn"><span data-icon="play"></span>Jouer en solo</button>
+    <button id="customize"><span></span>Mon personnage</button>
+  </nav>
+</main>
+<div id="foot"><button id="profile"><span class="portrait"></span><span id="nickname"></span><span data-icon="pen"></span></button><span id="note"></span>
+  <div id="landscapes" role="group" aria-label="Aperçu des décors">
+    <button id="landscapePrev" aria-label="Décor précédent">‹</button>
+    <span id="landscapeName" aria-live="polite">Forêt nocturne</span>
+    <button id="landscapeNext" aria-label="Décor suivant">›</button>
+  </div>
+</div>
+<section id="lobby" class="panel" hidden>
+  <div class="lobbyHead">
+    <div><h2>Salon privé</h2><p>Préparez votre partie autour du feu.</p></div>
+    <div class="invite"><button id="copy" title="Copier le lien du salon"><b id="code"></b><span data-icon="copy"></span></button><small>Copier le lien du salon</small></div>
+  </div>
+  <div class="lobbyGrid">
+    <div class="lobbyPeople">
+      <div class="bookTools"><button id="seeVillage">Voir le village</button><button id="share" hidden>Partager</button></div>
+      <h3>Autour du feu <span id="joined"></span></h3>
+      <div id="seats"></div>
+      <p id="lobbyHint"></p>
+      <div id="inviteInfo"><small id="reach"></small><button type="button" id="renew" hidden>Renouveler le lien</button></div>
+      <fieldset id="voiceConfig"><legend>Conversation vocale</legend>
+        <label><input type="checkbox" id="relay"> Relayer le son par le serveur</label>
+        <label><input type="checkbox" id="maskedVoices"> Voix masquées la nuit</label>
+        <small id="maskInfo">La Petite Fille peut écouter la meute et le Médium parler aux morts. Les voix transformées peuvent rester reconnaissables.</small>
+      </fieldset><button type="button" id="restore" hidden>Reprendre mes derniers réglages</button>
+    </div>
+    <div class="lobbySetup" id="setup">
+      <div class="setupHeading"><h3>Composer la partie</h3><span id="totalRoles"></span></div>
+      <button id="library" type="button">Mes compositions</button>
+      <p class="setupHelp">Le total des rôles doit correspondre aux joueurs présents. Activez les personnages automatiques pour remplir les places restantes.</p>
+      <div class="sizeRow"><span>Places</span><div><button type="button" data-size="-1" aria-label="Enlever une place">−</button><strong id="size">6</strong><button type="button" data-size="1" aria-label="Ajouter une place">+</button></div></div>
+      <div class="presets" id="presets"><button type="button" data-preset="classic">Classique</button><button type="button" data-preset="powers">Pouvoirs</button><button type="button" data-preset="chaos">Chaos</button></div>
+      <details id="roleConfig" open><summary>Choisir les rôles <span id="roleSummary"></span></summary><div id="roleSettings"></div></details>
+      <h3 class="mapTitle">Décor</h3><div class="mapOptions" id="mapOptions"><button data-map="bois" type="button"><i>🌲</i><span>Boisbrume</span></button><button data-map="neige" type="button"><i>❄</i><span>Hiver</span></button><button data-map="automne" type="button"><i>🍂</i><span>Automne</span></button></div>
+      <div class="lobbyToggles"><label>Météo <select id="weather"><option value="auto">Changeante</option><option value="clear">Ciel dégagé</option><option value="rain">Pluie</option><option value="storm">Orage</option></select></label>
+      <label><input id="freeSpectate" type="checkbox"> Laisser les défunts explorer le village le jour</label><label><input id="fill" type="checkbox"> Compléter avec des personnages automatiques</label><label><input id="fast" type="checkbox"> Tours rapides</label><label><input id="autoStart" type="checkbox"> Démarrage automatique après cinq secondes quand le salon est complet</label><label>Placement <select id="placement"><option value="random">Au hasard</option><option value="ordered">Dans l'ordre d'arrivée</option></select></label></div>
+    </div>
+  </div>
+  <div class="lobbyActions"><span id="hostHint"></span><button class="btn apply" id="applyConfig" type="button">Enregistrer</button><button class="btn gold" id="start">Lancer la partie</button></div>
+</section>
+<div id="villageBar" hidden><button id="showLobby" class="btn">Retour au salon</button><span id="villageCount"></span></div>
+<section id="game" hidden>
+  <button id="identity" title="Voir mon rôle"></button>
+  <button id="composition" title="Voir la composition">Composition</button>
+  <div id="phase"><div class="over" id="day"></div><div id="phaseTitle"></div><div id="meter"><i></i></div></div>
+  <div id="danger" role="status" hidden></div>
+  <div id="cross" aria-hidden="true"></div>
+  <span id="aimName" hidden></span>
+  <div id="reveal" hidden></div>
+  <div id="actions">
+    <div id="prompt"></div>
+    <div id="power"></div>
+    <button type="button" id="aimLock" class="chip" hidden>Activer la visée</button>
+    <div id="aimHint" hidden></div>
+    <div id="targetScroller" hidden><button type="button" id="targetsPrev" aria-label="Voir les cibles précédentes">‹</button><div id="targets"></div><button type="button" id="targetsNext" aria-label="Voir les cibles suivantes">›</button></div>
+    <div id="targetCount"></div>
+  </div>
+</section>
+<aside id="voiceStrip" hidden><div id="talkers" aria-live="off"></div><div class="voiceButtons"><button type="button" class="chip" id="whisper" hidden></button><button type="button" class="chip" id="pushButton" hidden></button></div></aside>
+<section id="journal" hidden>
+  <div id="feed" aria-live="polite" aria-label="Journal du village"></div>
+  <div id="listening"></div>
+  <form id="chat"><button id="log" type="button" data-icon="chat" aria-label="Journal et discussion"></button><select id="channel" aria-label="Canal de discussion" hidden></select><input id="message" placeholder="Écrire au village…" maxlength="220" aria-label="Message au village" autocomplete="off"><button data-icon="send" aria-label="Envoyer"></button></form>
+</section>
+<section id="end" class="panel" hidden></section>
+<dialog id="modal"><button id="dismiss" data-icon="close" aria-label="Fermer"></button><div id="content"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

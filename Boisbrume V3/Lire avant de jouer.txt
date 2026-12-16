@@ -1,0 +1,11 @@
+Boisbrume V3 • Bêta 1 pour Mac
+
+Garde tous les fichiers ensemble après décompression. Node.js 22 ou plus récent doit être installé. Les bibliothèques nécessaires au jeu sont incluses.
+
+Pour voir les menus, ouvre « Boisbrume V3 - Menu.command ». Le navigateur ouvre le jeu sur le port 4185 ou sur un port voisin si une autre version est déjà ouverte. Essaie « Mon personnage », « Jouer en solo » ou « Créer un salon » pour explorer les réglages.
+
+Pour jouer sur le même réseau, utilise « Jouer.command ». Pour inviter des amis à distance, ouvre « Jouer par Internet.command ». Ce dernier peut télécharger cloudflared et crée un accès temporaire. Attends la mention « Lien Internet vérifié » dans le salon. Partage le lien d’invitation du salon et garde le lien privé de l’hôte pour toi.
+
+Laisse le Mac éveillé et le Terminal ouvert pendant la partie. Ctrl+C dans le Terminal arrête le serveur et ferme ses salons. Les compositions, l’apparence et les bilans sont propres au navigateur et à l’adresse utilisée.
+
+Cette version intègre Le dernier câlin sur socle bas. Le mode 2D reprend la pose finale avec une animation simplifiée.

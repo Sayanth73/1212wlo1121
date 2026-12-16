@@ -1,0 +1,55 @@
+#identity .roleIcon{position:relative}
+#identity .roleIcon:has(.powerFigure)>.icon{visibility:hidden}
+#identity .powerFigure{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;overflow:hidden}
+#identity .powerArt{width:115%;height:100%;fill:none;stroke:var(--powerColor);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+
+.powerVeil{position:fixed;z-index:28;pointer-events:none;inset:0;background:radial-gradient(ellipse 63% 58% at center,transparent 69%,#741d2490 100%);opacity:0;animation:powerVision 2.25s ease-out forwards}
+#identity .fx-claws{stroke-width:5;stroke-dasharray:80;stroke-dashoffset:80;animation:powerScratch .64s ease-out .1s forwards}
+#identity .fx-moon{fill:#c97576;opacity:.2;stroke-width:1.4}
+#identity .fx-woods{stroke-width:2;opacity:.47}
+#identity .fx-crystal-glow{fill:#9a80d15c;stroke:none;transform-origin:87px 40px;animation:powerPulse 1.35s ease-in-out infinite alternate}
+#identity .fx-crystal{fill:#7c62ab44;stroke-width:3.3;animation:powerCrystal 2.3s ease-in-out infinite alternate}
+#identity .fx-glint{stroke:#e7dbff;stroke-width:3;animation:powerGlint 1.1s ease-in-out infinite alternate}
+#identity .fx-reveal{stroke-dasharray:130;stroke-dashoffset:130;animation:powerTrace 1.2s ease-out .2s forwards}
+#identity .fx-orbit{transform-origin:87px 39px;animation:powerSpin 4s linear infinite}
+#identity .fx-flask{stroke-width:2.8}
+#identity .fx-life .fx-liquid{fill:#57d7a1a1;stroke:#aaf4cb;transform-origin:55px 62px;animation:powerLiquid 1.35s ease-in-out infinite alternate}
+#identity .fx-death .fx-liquid{fill:#b968ba9c;stroke:#dfa2dc;transform-origin:122px 62px;animation:powerLiquid 1.6s ease-in-out .24s infinite alternate}
+#identity .fx-flask circle{fill:#fff8;stroke:none;animation:powerBubble 1.5s ease-out infinite}
+#identity .fx-flask circle:nth-last-child(1){animation-delay:.62s}
+#identity .fx-cupid-line{stroke-dasharray:5 7;animation:powerFlow 1s linear infinite}
+#identity .fx-heart{fill:#ed9baa66;stroke-width:2.8;transform-origin:center;animation:powerHeart 1.15s ease-in-out infinite alternate}
+#identity .fx-heart-two{animation-delay:.28s}
+#identity .fx-arrow{stroke:#ffe2c7;stroke-width:3.5;stroke-dasharray:160;stroke-dashoffset:160;animation:powerTrace .8s ease-out .25s forwards}
+#identity .fx-aura{stroke-width:2;stroke-dasharray:8 6;transform-origin:90px 42px;animation:powerSpin 6s linear infinite}
+#identity .fx-shield{fill:#62b3a342;stroke-width:3.7;animation:powerShield 1.1s ease-in-out infinite alternate}
+#identity .fx-shield-core{fill:#b7eee520;stroke:#dcf9ed;stroke-width:1.7}
+#identity .fx-bat{fill:#592634b8;stroke:#e486a6;stroke-width:2;transform-origin:88px 36px;animation:powerBat 1.3s ease-in-out infinite alternate}
+#identity .fx-eye{fill:#ff89a4;stroke:none;animation:powerEyes .63s ease-in-out infinite alternate}
+#identity .fx-mist{stroke-width:5;opacity:.68;stroke-dasharray:36 11;animation:powerFlow 1.65s linear infinite}
+#identity .fx-mist-two{animation-direction:reverse;opacity:.34}
+#identity .fx-spirit{fill:#abbfd642;stroke:#e4e9f0;stroke-width:2.1;animation:powerSpirit 1.5s ease-in-out infinite alternate}
+#identity .fx-spirit-two{animation-delay:.3s}
+#identity .fx-spirit circle{fill:#eef7ff;stroke:none}
+#identity .fx-ghost-trail{stroke-width:3;opacity:.4;stroke-dasharray:7 9;animation:powerFlow 1.2s linear infinite}
+#identity .fx-shadow{fill:#070b16b6;stroke:#9b9aa7;stroke-width:1.3;animation:powerShade 1.6s ease-in-out infinite alternate}
+#identity .fx-hood{fill:#101122;stroke:#bcb9c8}
+#identity .fx-dagger{fill:#bdbccbaa;stroke:#e1dfe9;stroke-width:1.7;stroke-dasharray:170;stroke-dashoffset:170;animation:powerTrace .8s ease-out .4s forwards}
+#identity .fx-shadow-trail{opacity:.4;stroke-dasharray:7 10;animation:powerFlow 1s linear infinite}
+@keyframes powerVision{12%{opacity:.68}65%{opacity:.4}100%{opacity:0}}
+@keyframes powerScratch{to{stroke-dashoffset:0}}
+@keyframes powerPulse{to{transform:scale(1.13);opacity:.45}}
+@keyframes powerCrystal{to{fill:#a895cf88;stroke:#eee4ff}}
+@keyframes powerGlint{to{opacity:.28;transform:translate(4px,2px)}}
+@keyframes powerTrace{to{stroke-dashoffset:0}}
+@keyframes powerSpin{to{transform:rotate(360deg)}}
+@keyframes powerLiquid{to{transform:skewX(4deg) scaleY(.94)}}
+@keyframes powerBubble{to{transform:translateY(-8px);opacity:0}}
+@keyframes powerFlow{to{stroke-dashoffset:-16}}
+@keyframes powerHeart{to{transform:scale(1.05)}}
+@keyframes powerShield{to{stroke:#e0fff4;filter:drop-shadow(0 0 7px #a6c7c3)}}
+@keyframes powerBat{to{transform:scaleX(.87) translateY(-3px)}}
+@keyframes powerEyes{to{opacity:.25}}
+@keyframes powerSpirit{to{transform:translateY(-7px);opacity:.58}}
+@keyframes powerShade{to{transform:translateY(4px);opacity:.65}}
+@media(prefers-reduced-motion:reduce){.powerVeil,#identity .powerFigure{display:none}}

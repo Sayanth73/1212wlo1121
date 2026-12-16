@@ -1,0 +1,40 @@
+#audioPanel .voiceHelp {
+  margin: .15rem 0 .7rem;
+  color: var(--muted, #b9b5ae);
+  font-size: .82rem;
+  line-height: 1.5;
+}
+
+#audioPanel .voiceTest {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin: .45rem 0 .2rem;
+}
+
+#audioPanel .voiceTest button { flex: 0 0 auto; }
+
+#audioPanel #testMicMeter {
+  height: .5rem;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 100px;
+  background: rgba(220, 225, 213, .15);
+}
+
+#audioPanel #testMicMeter span {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #8bbd91, #e5c26b 75%, #d46962);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 80ms linear;
+}
+
+#audioPanel #testMicStatus {
+  display: block;
+  color: var(--muted, #b9b5ae);
+  line-height: 1.45;
+}

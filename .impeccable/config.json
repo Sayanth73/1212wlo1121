@@ -1,0 +1,18 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "public/index.html",
+          "public/style.css"
+        ],
+        "createdAt": "2026-12-15T20:15:29.026Z",
+        "reason": "Codex : les six occurrences restantes correspondent au relief pixel art des boutons .btn.gold, .chip.danger et .chip.life, avec éclairage en haut et ombre en bas. Vérifié sur le HTML et la feuille de style liée."
+      }
+    ]
+  }
+}

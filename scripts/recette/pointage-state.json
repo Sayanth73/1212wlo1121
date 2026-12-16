@@ -1,0 +1,544 @@
+{
+  "type": "state",
+  "code": "UWZF9",
+  "host": "9b183cdeee1fcb8d",
+  "me": "d7dc7ace069badd6",
+  "players": [
+    {
+      "id": "9b183cdeee1fcb8d",
+      "name": "Camille",
+      "seat": 0,
+      "connection": "6a1c37342fe89c8c",
+      "online": true,
+      "gaze": 0
+    },
+    {
+      "id": "dffcb4b1a9192b8d",
+      "name": "Yanis",
+      "seat": 1,
+      "connection": "570a616cd3b6dd69",
+      "online": true,
+      "gaze": 0
+    },
+    {
+      "id": "b8a814b80e261d2b",
+      "name": "Lou",
+      "seat": 2,
+      "connection": "69af949080c45cde",
+      "online": true,
+      "gaze": 0
+    },
+    {
+      "id": "0217d1d4337b4b0c",
+      "name": "Lina",
+      "seat": 3,
+      "connection": "76bd1e4ef6cbebd2",
+      "online": true,
+      "gaze": 0
+    },
+    {
+      "id": "787e82ad8a66ed95",
+      "name": "Malo",
+      "seat": 4,
+      "connection": "9d28d525171e7fce",
+      "online": true,
+      "gaze": 0
+    },
+    {
+      "id": "869d4ff568339a7b",
+      "name": "Sofia",
+      "seat": 5,
+      "connection": "27e1614faf5271e6",
+      "online": true,
+      "gaze": 0
+    },
+    {
+      "id": "d7dc7ace069badd6",
+      "name": "Théo",
+      "seat": 6,
+      "connection": "e3df11bd8cef0a99",
+      "online": true,
+      "gaze": 0
+    },
+    {
+      "id": "ce6968045444710f",
+      "name": "Iris",
+      "seat": 7,
+      "connection": "15e8c348616468ad",
+      "online": true,
+      "gaze": 0
+    },
+    {
+      "id": "d56f0fd1111fa53a",
+      "name": "Ana",
+      "seat": 8,
+      "connection": "edac3372355e0a60",
+      "online": true,
+      "gaze": 0
+    },
+    {
+      "id": "9432865d398a84ea",
+      "name": "Jules",
+      "seat": 9,
+      "connection": "f0303ea6ecef6457",
+      "online": true,
+      "gaze": 0
+    },
+    {
+      "id": "f8717349818c0f4a",
+      "name": "Eli",
+      "seat": 10,
+      "connection": "2260d6f88c830bd8",
+      "online": true,
+      "gaze": 0
+    },
+    {
+      "id": "6ea05706fe5e810c",
+      "name": "Inès",
+      "seat": 11,
+      "connection": "10bfcd45b446f64c",
+      "online": true,
+      "gaze": 0
+    }
+  ],
+  "config": {
+    "counts": {
+      "wolf": 1,
+      "black": 1,
+      "girl": 1,
+      "medium": 1,
+      "cupid": 1,
+      "guard": 1,
+      "detective": 1,
+      "priest": 1,
+      "raven": 1,
+      "angel": 1,
+      "villager": 1,
+      "vampire": 1
+    },
+    "map": "neige",
+    "placement": "ordered",
+    "fill": false,
+    "fast": false,
+    "autoStart": false
+  },
+  "countdown": null,
+  "inviteUrl": "http://127.0.0.1:52320/?salon=UWZF9",
+  "channels": [
+    {
+      "id": "day",
+      "label": "Village"
+    }
+  ],
+  "listening": "",
+  "chat": [
+    {
+      "id": "258337f51ea09c62",
+      "at": 1797365501213,
+      "channel": "wolves",
+      "label": "Meute",
+      "text": "On vise Sofia ?",
+      "name": "Loup 56",
+      "speaker": "anonymous"
+    },
+    {
+      "id": "de2f536ad14a5521",
+      "at": 1797365501269,
+      "channel": "wolves",
+      "label": "Meute",
+      "text": "D’accord. Je garde mon pouvoir.",
+      "name": "Loup 45",
+      "speaker": "anonymous"
+    }
+  ],
+  "voiceLabel": "Village",
+  "voiceChannel": "day",
+  "voicePeers": [
+    "9b183cdeee1fcb8d",
+    "dffcb4b1a9192b8d",
+    "b8a814b80e261d2b",
+    "0217d1d4337b4b0c",
+    "787e82ad8a66ed95",
+    "ce6968045444710f",
+    "d56f0fd1111fa53a",
+    "9432865d398a84ea",
+    "f8717349818c0f4a",
+    "6ea05706fe5e810c"
+  ],
+  "game": {
+    "phase": "captain",
+    "phaseLabel": "Élection du capitaine",
+    "phaseStartedAt": 1797365535293,
+    "phaseEndsAt": 1797365715293,
+    "remaining": 180,
+    "night": false,
+    "awake": true,
+    "day": 1,
+    "turn": 1,
+    "hint": "Choisis le capitaine du village.",
+    "roleCounts": {
+      "villager": 0,
+      "wolf": 1,
+      "seer": 0,
+      "witch": 0,
+      "hunter": 0,
+      "dog": 0,
+      "wild": 0,
+      "cupid": 1,
+      "guard": 1,
+      "medium": 1,
+      "dictator": 0,
+      "girl": 1,
+      "red": 0,
+      "detective": 1,
+      "raven": 1,
+      "pirate": 0,
+      "priest": 1,
+      "reaper": 0,
+      "bear": 0,
+      "black": 1,
+      "big": 0,
+      "white": 0,
+      "jester": 0,
+      "angel": 1,
+      "survivor": 0,
+      "assassin": 0,
+      "pyro": 0,
+      "vampire": 1,
+      "slayer": 0
+    },
+    "me": {
+      "id": "d7dc7ace069badd6",
+      "name": "Théo",
+      "seat": 6,
+      "alive": true,
+      "bot": false,
+      "role": "girl",
+      "roleName": "Petite fille",
+      "team": "village",
+      "wolfPack": false,
+      "isCaptain": false,
+      "lover": null,
+      "witchLife": null,
+      "witchDeath": null,
+      "details": [
+        "Écoutez anonymement la discussion des loups pendant leur tour."
+      ]
+    },
+    "players": [
+      {
+        "id": "9b183cdeee1fcb8d",
+        "name": "Camille",
+        "seat": 0,
+        "alive": true,
+        "bot": false,
+        "isCaptain": false,
+        "publicRole": null,
+        "publicTeam": null,
+        "votes": 0,
+        "selectedByMe": false
+      },
+      {
+        "id": "dffcb4b1a9192b8d",
+        "name": "Yanis",
+        "seat": 1,
+        "alive": true,
+        "bot": false,
+        "isCaptain": false,
+        "publicRole": null,
+        "publicTeam": null,
+        "votes": 0,
+        "selectedByMe": false
+      },
+      {
+        "id": "b8a814b80e261d2b",
+        "name": "Lou",
+        "seat": 2,
+        "alive": true,
+        "bot": false,
+        "isCaptain": false,
+        "publicRole": null,
+        "publicTeam": null,
+        "votes": 5,
+        "selectedByMe": true
+      },
+      {
+        "id": "0217d1d4337b4b0c",
+        "name": "Lina",
+        "seat": 3,
+        "alive": true,
+        "bot": false,
+        "isCaptain": false,
+        "publicRole": null,
+        "publicTeam": null,
+        "votes": 0,
+        "selectedByMe": false
+      },
+      {
+        "id": "787e82ad8a66ed95",
+        "name": "Malo",
+        "seat": 4,
+        "alive": true,
+        "bot": false,
+        "isCaptain": false,
+        "publicRole": null,
+        "publicTeam": null,
+        "votes": 0,
+        "selectedByMe": false
+      },
+      {
+        "id": "869d4ff568339a7b",
+        "name": "Sofia",
+        "seat": 5,
+        "alive": false,
+        "bot": false,
+        "isCaptain": false,
+        "publicRole": "villager",
+        "publicTeam": null,
+        "votes": 0,
+        "selectedByMe": false
+      },
+      {
+        "id": "d7dc7ace069badd6",
+        "name": "Théo",
+        "seat": 6,
+        "alive": true,
+        "bot": false,
+        "isCaptain": false,
+        "publicRole": null,
+        "publicTeam": null,
+        "votes": 0,
+        "selectedByMe": false
+      },
+      {
+        "id": "ce6968045444710f",
+        "name": "Iris",
+        "seat": 7,
+        "alive": true,
+        "bot": false,
+        "isCaptain": false,
+        "publicRole": null,
+        "publicTeam": null,
+        "votes": 0,
+        "selectedByMe": false
+      },
+      {
+        "id": "d56f0fd1111fa53a",
+        "name": "Ana",
+        "seat": 8,
+        "alive": true,
+        "bot": false,
+        "isCaptain": false,
+        "publicRole": null,
+        "publicTeam": null,
+        "votes": 0,
+        "selectedByMe": false
+      },
+      {
+        "id": "9432865d398a84ea",
+        "name": "Jules",
+        "seat": 9,
+        "alive": true,
+        "bot": false,
+        "isCaptain": false,
+        "publicRole": null,
+        "publicTeam": null,
+        "votes": 0,
+        "selectedByMe": false
+      },
+      {
+        "id": "f8717349818c0f4a",
+        "name": "Eli",
+        "seat": 10,
+        "alive": true,
+        "bot": false,
+        "isCaptain": false,
+        "publicRole": null,
+        "publicTeam": null,
+        "votes": 0,
+        "selectedByMe": false
+      },
+      {
+        "id": "6ea05706fe5e810c",
+        "name": "Inès",
+        "seat": 11,
+        "alive": true,
+        "bot": false,
+        "isCaptain": false,
+        "publicRole": null,
+        "publicTeam": null,
+        "votes": 0,
+        "selectedByMe": false
+      }
+    ],
+    "captain": null,
+    "selected": "b8a814b80e261d2b",
+    "canAct": true,
+    "eligible": [
+      "9b183cdeee1fcb8d",
+      "dffcb4b1a9192b8d",
+      "b8a814b80e261d2b",
+      "0217d1d4337b4b0c",
+      "787e82ad8a66ed95",
+      "d7dc7ace069badd6",
+      "ce6968045444710f",
+      "d56f0fd1111fa53a",
+      "9432865d398a84ea",
+      "f8717349818c0f4a",
+      "6ea05706fe5e810c"
+    ],
+    "choices": [
+      {
+        "type": "vote",
+        "label": "Élire",
+        "needsTarget": true,
+        "eligible": [
+          "9b183cdeee1fcb8d",
+          "dffcb4b1a9192b8d",
+          "b8a814b80e261d2b",
+          "0217d1d4337b4b0c",
+          "787e82ad8a66ed95",
+          "d7dc7ace069badd6",
+          "ce6968045444710f",
+          "d56f0fd1111fa53a",
+          "9432865d398a84ea",
+          "f8717349818c0f4a",
+          "6ea05706fe5e810c"
+        ]
+      }
+    ],
+    "wolfTarget": null,
+    "wolfMates": [],
+    "wolfVotes": [],
+    "vampireMates": [],
+    "vampireVotes": [],
+    "seerResult": null,
+    "visions": [],
+    "events": [
+      {
+        "id": 1,
+        "at": 1797365485486,
+        "kind": "system",
+        "text": "La partie commence. Découvre ton rôle."
+      },
+      {
+        "id": 2,
+        "at": 1797365492786,
+        "kind": "phase",
+        "text": "La nuit 1 tombe sur le village."
+      },
+      {
+        "id": 3,
+        "at": 1797365492786,
+        "kind": "phase",
+        "text": "Cupidon unit deux joueurs."
+      },
+      {
+        "id": 8,
+        "at": 1797365495586,
+        "kind": "phase",
+        "text": "Le Garde protège."
+      },
+      {
+        "id": 10,
+        "at": 1797365498387,
+        "kind": "phase",
+        "text": "Le Détective enquête."
+      },
+      {
+        "id": 13,
+        "at": 1797365501189,
+        "kind": "phase",
+        "text": "La meute vote."
+      },
+      {
+        "id": 18,
+        "at": 1797365511688,
+        "kind": "phase",
+        "text": "Le Loup noir décide."
+      },
+      {
+        "id": 19,
+        "at": 1797365514489,
+        "kind": "phase",
+        "text": "Les Vampires votent."
+      },
+      {
+        "id": 23,
+        "at": 1797365524991,
+        "kind": "conversion",
+        "text": "Quelqu’un a été transformé en Vampire cette nuit."
+      },
+      {
+        "id": 24,
+        "at": 1797365524991,
+        "kind": "phase",
+        "text": "Le Corbeau désigne un joueur."
+      },
+      {
+        "id": 26,
+        "at": 1797365527793,
+        "kind": "death",
+        "text": "Sofia est mort. Son rôle était Villageois."
+      },
+      {
+        "id": 27,
+        "at": 1797365527793,
+        "kind": "phase",
+        "text": "Le village se réveille."
+      },
+      {
+        "id": 28,
+        "at": 1797365535293,
+        "kind": "phase",
+        "text": "Élection du capitaine."
+      },
+      {
+        "id": 29,
+        "at": 1797365535319,
+        "kind": "vote",
+        "text": "Lina vote pour Lou."
+      },
+      {
+        "id": 30,
+        "at": 1797365535377,
+        "kind": "vote",
+        "text": "Lou vote pour Lou."
+      },
+      {
+        "id": 31,
+        "at": 1797365535439,
+        "kind": "vote",
+        "text": "Théo vote pour Lou."
+      },
+      {
+        "id": 32,
+        "at": 1797365535498,
+        "kind": "vote",
+        "text": "Jules vote pour Lou."
+      },
+      {
+        "id": 33,
+        "at": 1797365535559,
+        "kind": "vote",
+        "text": "Iris vote pour Lou."
+      }
+    ],
+    "lastDeaths": [
+      {
+        "id": "869d4ff568339a7b",
+        "name": "Sofia",
+        "role": "villager",
+        "roleName": "Villageois",
+        "reason": "night"
+      }
+    ],
+    "lastVote": null,
+    "winner": null,
+    "winnerLabel": null,
+    "winners": []
+  },
+  "fast": false,
+  "solo": false,
+  "now": 1797365535560
+}
