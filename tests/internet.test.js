@@ -2,15 +2,31 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {once} from 'node:events';
-import {spawn} from 'node:child_process';
+import {spawn,spawnSync} from 'node:child_process';
 import WebSocket from 'ws';
 import {waitFor} from '../scripts/recette/salon.js';
 
-test('Internet privé, invitation renouvelable et accès au salon', {timeout:16000},async t=>{
+test('Railway refuse de démarrer en mode local ou sans clé privée',()=>{
+  const env={HOST:'127.0.0.1',PORT:'0',RAILWAY_ENVIRONMENT_ID:'test'};
+  for(const [vars,error] of [
+    [{},/domaine public/],
+    [{RAILWAY_PUBLIC_DOMAIN:'partie.example.org'},/HOST_SECRET/],
+    [{PUBLIC_ORIGIN:'https://partie.example.org',HOST_SECRET:'trop-court'},/HOST_SECRET/]
+  ]){
+    const result=spawnSync(process.execPath,['server.js'],{env:{...env,...vars},timeout:5000,encoding:'utf8'});
+    assert.equal(result.status,1);
+    assert.match(result.stderr,error);
+  }
+});
+
+for(const railway of [false,true])
+test((railway?'Railway':'Internet privé')+', invitation renouvelable et accès au salon', {timeout:16000},async t=>{
   const origin='https://partie.example.org';
   const hostSecret=randomBytes(24).toString('hex');
   const service=spawn(process.execPath,['server.js'],{env:{...process.env,
-    PORT:'0',HOST:'127.0.0.1',HTTPS_KEY:'',HTTPS_CERT:'',PUBLIC_ORIGIN:origin,HOST_SECRET:hostSecret}});
+    PORT:'0',HOST:'127.0.0.1',HTTPS_KEY:'',HTTPS_CERT:'',HOST_SECRET:hostSecret,
+    PUBLIC_ORIGIN:railway?'':origin,RAILWAY_PUBLIC_DOMAIN:railway?new URL(origin).host:'',
+    RAILWAY_ENVIRONMENT_ID:railway?'test':''}});
   const sockets=[];
   t.after(()=>{for(const ws of sockets)ws.terminate();service.kill();});
   let port;
@@ -30,7 +46,7 @@ test('Internet privé, invitation renouvelable et accès au salon', {timeout:160
     await once(ws,'open');
     return c;
   };
-  const host=await connect(url),guest=await connect(origin);
+  const host=await connect(railway?origin:url),guest=await connect(origin);
   guest.send({type:'create',name:'Visiteur'});
   await waitFor(()=>guest.errors.length===1,'création réservée');
   host.send({type:'create',name:'Lise',hostSecret});

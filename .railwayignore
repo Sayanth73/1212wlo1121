@@ -1,0 +1,17 @@
+/*
+!/.dockerignore
+!/Dockerfile
+!/railway.json
+!/package.json
+!/package-lock.json
+!/server.js
+!/engine.js
+!/engine-v2.js
+!/communications.js
+!/config.js
+!/voice-router.js
+!/public/
+!/public/**
+**/.DS_Store
+**/.env
+**/.env.*

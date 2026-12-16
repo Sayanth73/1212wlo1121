@@ -46,6 +46,16 @@ Conserve ce lien privé. En l’absence de `PUBLIC_ORIGIN`, le serveur fonctionn
 
 Le dossier public et les quelques bibliothèques et polices autorisées constituent les seuls fichiers servis. Les tests d’intégration lancent un processus local séparé avec une horloge ajustable par le processus parent. Le serveur de jeu normal ne propose aucune commande pour accélérer cette horloge ou imposer des rôles individuels.
 
+## Hébergement privé sur Railway
+
+Déploie la racine du dépôt avec le `Dockerfile` existant et une seule instance du service. Le fichier `railway.json` définit le contrôle de santé sur `/health`. Le serveur utilise le port fourni par Railway.
+
+1. Crée un service vide et génère un domaine HTTPS dans les réglages réseau de Railway.
+2. Définis `HOST_SECRET` dans les variables du service avec une valeur aléatoire privée, par exemple la sortie de `openssl rand -hex 32`. Ne la mets jamais dans Git. Le serveur utilise `RAILWAY_PUBLIC_DOMAIN` automatiquement. Pour imposer ton propre domaine, définis `PUBLIC_ORIGIN` avec son adresse HTTPS sans chemin.
+3. Déploie le service. Vérifie que `/health` répond `Boisbrume`. Ouvre `https://<domaine>/#hote=<clé>` pour créer un salon. Partage uniquement le lien d’invitation généré dans le salon.
+
+Le mode Internet active le relais vocal. Une mise en veille, un redémarrage ou un déploiement efface les salons en mémoire. Programme les mises à jour entre les parties. Si la clé hôte est divulguée, remplace-la dans Railway puis redéploie.
+
 ## Hébergement sur ton propre serveur avec Docker Compose
 
 Sur une machine que tu administres, fais pointer ton nom de domaine vers le serveur. Prévois Docker avec Compose, les ports publics 80 et 443 disponibles et le dossier du jeu. Cette variante utilise [Caddy pour HTTPS](https://caddyserver.com/docs/automatic-https). Le conteneur du jeu reste sur le réseau interne de Compose. Le seul service publié est le proxy.

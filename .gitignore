@@ -4,6 +4,8 @@ node_modules/
 .playwright/
 test-results/
 *.log
+.env
+.env.*
 Boisbrume.zip
 
 Boisbrume V2*.zip

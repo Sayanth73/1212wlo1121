@@ -35,9 +35,15 @@ if(process.argv[2]==='--fingerprint'){
   process.exit(0);
 }
 
-const remote=process.env.PUBLIC_ORIGIN?new URL(process.env.PUBLIC_ORIGIN):null;
+// A managed deployment must never fall back to the open LAN lobby.
+const {PUBLIC_ORIGIN,RAILWAY_PUBLIC_DOMAIN,RAILWAY_ENVIRONMENT_ID,RAILWAY_SERVICE_ID}=process.env;
+const publicOrigin=PUBLIC_ORIGIN||(RAILWAY_PUBLIC_DOMAIN && 'https://'+RAILWAY_PUBLIC_DOMAIN);
+if((RAILWAY_ENVIRONMENT_ID||RAILWAY_SERVICE_ID)&&!publicOrigin)
+  throw Error('Railway : génère un domaine public ou définis PUBLIC_ORIGIN avant de démarrer.');
+const remote=publicOrigin?new URL(publicOrigin):null;
 const hostSecret=process.env.HOST_SECRET;
-if(remote&&(remote.protocol!=='https:'||remote.pathname!=='/'||!hostSecret||hostSecret.length<24))
+if(remote&&(remote.protocol!=='https:'||remote.pathname!=='/'||remote.username||remote.password||
+  remote.search||remote.hash||!hostSecret||hostSecret.length<24))
   throw Error('PUBLIC_ORIGIN exige une origine HTTPS et une clé HOST_SECRET de 24 caractères ou plus.');
 const iceServers=JSON.parse(process.env.ICE_SERVERS||'[]');
 if(!Array.isArray(iceServers))throw Error('ICE_SERVERS doit contenir une liste JSON.');
